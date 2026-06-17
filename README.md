@@ -5,6 +5,22 @@ Web application that automates **invoice data extraction and ERP export**. Users
 lets users review/correct fields, detects duplicates and contacts, and exports the
 results to spreadsheets or directly to ERP systems.
 
+🌐 **Website / landing page:** <https://jesuspascuall.github.io/invoiceprocessors/>
+(source in [`landingpage/`](landingpage/), auto-deployed to GitHub Pages on every push).
+
+## Demo
+
+<!-- Optional: drop a `demo.gif` in docs/screenshots/ and uncomment the line below to
+     feature the full flow as an animation (you can then remove the 3-image table). -->
+<!-- ![InvoiceProcessors demo](docs/screenshots/demo.gif) -->
+
+| 1. Upload a PDF | 2. Review &amp; correct | 3. Export |
+|:---:|:---:|:---:|
+| ![Upload a supplier invoice PDF](docs/screenshots/01-upload.png) | ![Review and correct the extracted fields](docs/screenshots/02-review.png) | ![Export to a spreadsheet or ERP](docs/screenshots/03-export.png) |
+
+> Screenshots live in [`docs/screenshots/`](docs/screenshots/) — see its
+> [README](docs/screenshots/README.md) for what to capture.
+
 ## Features
 
 - **AI invoice extraction** from PDFs using OpenAI and Google Gemini models.
