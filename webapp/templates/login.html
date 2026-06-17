@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="{{ current_lang or 'en' }}">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ trans('auth.title', default='Sign in') }} - Invoice Processors</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='logo.ico') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=config.get('ASSET_VERSION', '1')) }}">
+    <style>
+        :root {
+            --bg-gradient-start: #f8fafc;
+            --bg-gradient-end: #e2e8f0;
+            --panel-bg: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --accent-primary: #2563eb;
+            --accent-hover: #1d4ed8;
+            --input-border: #cbd5e1;
+            --input-focus: #2563eb;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            padding: clamp(16px, 4vw, 40px);
+        }
+
+        .language-selector {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 220px;
+            z-index: 1000;
+        }
+
+        .language-toggle {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: var(--shadow-sm);
+            transition: all 0.2s ease;
+        }
+
+        .language-toggle:hover {
+            box-shadow: var(--shadow-md);
+            border-color: var(--input-border);
+        }
+
+        .language-toggle svg {
+            width: 16px;
+            height: 16px;
+            transition: transform 0.2s ease;
+        }
+
+        .language-toggle.active svg {
+            transform: rotate(180deg);
+        }
+
+        .language-dropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            min-width: 100%;
+            width: 100%;
+            display: none;
+            overflow: hidden;
+        }
+
+        .language-dropdown.show {
+            display: block;
+        }
+
+        .language-option {
+            padding: 10px 16px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+
+        .language-option:hover {
+            background: #f1f5f9;
+        }
+
+        .language-option.active {
+            background: #e0f2fe;
+            color: #0369a1;
+            font-weight: 500;
+        }
+
+        .login-container {
+            background: var(--panel-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            max-width: 480px;
+            width: 100%;
+            padding: clamp(32px, 5vw, 56px) clamp(24px, 6vw, 48px);
+            text-align: center;
+        }
+
+        .logo-container {
+            margin-bottom: 32px;
+        }
+
+        .logo-container img {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 16px;
+        }
+
+        .app-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .app-subtitle {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin-bottom: clamp(20px, 4vw, 32px);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .form-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .form-label svg {
+            width: 18px;
+            height: 18px;
+            color: var(--text-secondary);
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .password-field .form-input {
+            padding-right: 48px;
+        }
+
+        .password-eye {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, color 0.2s ease;
+        }
+
+        .password-field:focus-within .password-eye {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .password-eye:hover {
+            color: var(--text-primary);
+        }
+
+        .password-eye svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        .password-eye .eye-hidden {
+            display: none;
+        }
+
+        .password-eye.is-visible .eye-hidden {
+            display: block;
+        }
+
+        .password-eye.is-visible .eye-visible {
+            display: none;
+        }
+
+        .password-field input::-ms-reveal,
+        .password-field input::-ms-clear {
+            display: none;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid var(--input-border);
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--input-focus);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .input-icon {
+            display: none;
+        }
+
+        .forgot-password {
+            text-align: right;
+            margin-top: -12px;
+            margin-bottom: 20px;
+        }
+
+        .forgot-password a {
+            color: var(--input-focus);
+            text-decoration: none;
+            font-size: 0.875rem;
+            transition: color 0.2s ease;
+        }
+
+        .forgot-password a:hover {
+            color: var(--accent-hover);
+            text-decoration: underline;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            color: white;
+            margin-bottom: 12px;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-primary:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            margin-bottom: 12px;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #f8fafc;
+            border-color: var(--input-border);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-google {
+            background: white;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-google:hover {
+            background: #f8fafc;
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-google svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            text-align: left;
+            font-size: 0.875rem;
+            display: none;
+        }
+
+        .alert.show {
+            display: block;
+        }
+
+        .alert.error {
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        .alert.success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .alert.info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+
+        @media (max-width: 640px) {
+            body {
+                align-items: flex-start;
+                padding-top: 72px;
+            }
+
+            .login-container {
+                padding: clamp(28px, 10vw, 48px);
+            }
+
+            .language-selector {
+                position: fixed;
+                top: 16px;
+                right: 16px;
+                width: 200px;
+            }
+
+            .language-dropdown {
+                left: auto;
+                right: 0;
+                width: 100%;
+            }
+        }
+    </style>
+    <script>
+        // Global variables
+        window.APP_I18N = {{ ui_translations | tojson }};
+        window.CURRENT_LANG = "{{ current_lang or 'en' }}";
+
+        const COOKIE_NAME = 'sb-access-token';
+
+        function syncAuthCookie(session) {
+            const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+            if (!session || !session.access_token) {
+                document.cookie = `${COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax${secureFlag}`;
+                return;
+            }
+            const nowSeconds = Math.floor(Date.now() / 1000);
+            let maxAge = Number.isFinite(session.expires_in) ? Number(session.expires_in) : 3600;
+            if (session.expires_at) {
+                const delta = Number(session.expires_at) - nowSeconds;
+                if (Number.isFinite(delta) && delta > 0) {
+                    maxAge = delta;
+                }
+            }
+            maxAge = Math.max(60, Math.min(maxAge, 60 * 60 * 24 * 30));
+            document.cookie = `${COOKIE_NAME}=${session.access_token}; path=/; SameSite=Lax; Max-Age=${Math.trunc(maxAge)}${secureFlag}`;
+        }
+
+        window.syncSupabaseCookie = syncAuthCookie;
+    </script>
+
+    <script type="module">
+        import { createSupabaseClient } from '{{ url_for('static', filename='js/supabase-lite.js') }}';
+        const SUPABASE_URL = "{{ SUPABASE_URL }}";
+        const SUPABASE_ANON_KEY = "{{ SUPABASE_ANON_KEY }}";
+        const supabase = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        window.supabase = supabase;
+
+        // Check if already logged in
+        const params = new URLSearchParams(window.location.search);
+        const redirectTo = params.get('redirect') || '/';
+        const passwordChanged = params.get('password_changed');
+
+        // If password was just changed, sign out to clear old session
+        if (passwordChanged === '1') {
+            await supabase.auth.signOut();
+            window.syncSupabaseCookie(null);
+            window.showPasswordChangedMessage = true;
+        } else {
+            const { data: { session } } = await supabase.auth.getSession();
+            window.syncSupabaseCookie(session);
+            if (session) {
+                window.location.replace(redirectTo);
+            }
+        }
+    </script>
+</head>
+
+<body>
+    <!-- Language Selector -->
+    <div class="language-selector">
+        <button type="button" class="language-toggle" id="language-toggle">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+            <span id="current-lang-label">{{ current_language_label or 'English' }}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+            </svg>
+        </button>
+        <div class="language-dropdown" id="language-dropdown">
+            {% for lang in available_languages %}
+            <div class="language-option{% if lang.code == current_lang %} active{% endif %}"
+                data-lang="{{ lang.code }}">
+                <span>{{ lang.label }}</span>
+                {% if lang.code == current_lang %}
+                <span>✓</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="login-container">
+        <!-- Logo and Title -->
+        <div class="logo-container">
+            <img src="{{ url_for('static', filename='logo.ico') }}" alt="Invoice Processor Logo">
+            <h1 class="app-title">{{ trans('auth.app_name', default='INVOICE PROCESSOR') }}</h1>
+            <p class="app-subtitle">{{ trans('auth.login_subtitle', default='Enter your username and password') }}</p>
+        </div>
+
+        <!-- Alerts -->
+        <div id="login-error" class="alert error"></div>
+        <div id="signup-success" class="alert success"></div>
+        <div id="reset-info" class="alert info"></div>
+
+        <!-- Login Form -->
+        <form id="login-form">
+            <div class="form-group">
+                <label for="email" class="form-label">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    {{ trans('auth.username_label', default='User email') }}
+                </label>
+                <div class="input-wrapper">
+                    <input type="text" id="email" name="email" class="form-input"
+                        placeholder="{{ trans('auth.username_placeholder', default='user@example.com') }}" required
+                        autocomplete="email" />
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="password" class="form-label">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    {{ trans('auth.password_label', default='Password') }}
+                </label>
+                <div class="input-wrapper password-field">
+                    <input type="password" id="password" name="password" class="form-input"
+                        placeholder="{{ trans('auth.password_placeholder', default='••••••••') }}" required
+                        autocomplete="current-password" />
+                    <button type="button" class="password-eye" data-password-toggle="password"
+                        aria-label="{{ trans('auth.show_password', default='Show password') }}">
+                        <svg class="eye-visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path
+                                d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5s8.1 2.8 10.5 7.5c-2.4 4.7-6.1 7.5-10.5 7.5S4.9 17.7 2.5 13z" />
+                            <circle cx="13" cy="13" r="3.2" />
+                            <circle cx="13" cy="13" r="1" fill="currentColor" stroke="none" />
+                        </svg>
+                        <svg class="eye-hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5 1.8 0 3.5.4 5.1 1.2" />
+                            <path d="M23.5 13c-2.4 4.7-6.1 7.5-10.5 7.5-1.7 0-3.3-.4-4.8-1.1" />
+                            <path d="M4 4l18 18" />
+                            <path d="M15.6 10.4a3.2 3.2 0 0 1-4.5 4.5" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="forgot-password">
+                <a href="#" id="forgot-password-link">{{ trans('auth.forgot_password', default="I've forgotten my
+                    password")
+                    }}</a>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="signin-btn">
+                {{ trans('auth.signin', default='Sign in') }}
+            </button>
+
+            <button type="button" class="btn btn-secondary" id="signup-btn">
+                {{ trans('auth.create_account', default='Create account') }}
+            </button>
+        </form>
+
+        <!-- Divider -->
+        <div class="divider">{{ trans('auth.or', default='or') }}</div>
+
+        <!-- Google Sign In -->
+        <button type="button" class="btn btn-google" id="google-btn">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    fill="#4285F4" />
+                <path
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    fill="#34A853" />
+                <path
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                    fill="#FBBC05" />
+                <path
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                    fill="#EA4335" />
+            </svg>
+            {{ trans('auth.google_signin', default='Continue with Google') }}
+        </button>
+    </div>
+
+    <form id="language-form" method="post" action="{{ url_for('profile.change_language') }}" style="display:none;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="language" value="{{ current_lang }}">
+        <input type="hidden" name="next" value="">
+    </form>
+
+    <script type="module">
+        // Wait for Supabase to be initialized
+        function waitForSupabase() {
+            return new Promise((resolve) => {
+                if (window.supabase) {
+                    resolve(window.supabase);
+                    return;
+                }
+                const checkInterval = setInterval(() => {
+                    if (window.supabase) {
+                        clearInterval(checkInterval);
+                        resolve(window.supabase);
+                    }
+                }, 50);
+            });
+        }
+
+        await waitForSupabase();
+
+        // Show password changed message if needed
+        if (window.showPasswordChangedMessage) {
+            const signupSuccess = document.getElementById('signup-success');
+            const authI18n = (window.APP_I18N && window.APP_I18N.account) || {};
+            const message = authI18n.password_changed || 'Password changed successfully. Please sign in with your new password.';
+            signupSuccess.textContent = message;
+            signupSuccess.classList.add('show');
+        }
+
+        // Language selector
+        const langToggle = document.getElementById('language-toggle');
+        const langDropdown = document.getElementById('language-dropdown');
+        const langOptions = document.querySelectorAll('.language-option');
+        const langForm = document.getElementById('language-form');
+        const currentLangLabel = document.getElementById('current-lang-label');
+
+        langToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            langToggle.classList.toggle('active');
+            langDropdown.classList.toggle('show');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.language-selector')) {
+                langToggle.classList.remove('active');
+                langDropdown.classList.remove('show');
+            }
+        });
+
+        langOptions.forEach(option => {
+            option.addEventListener('click', () => {
+                const lang = option.dataset.lang;
+                const langInput = langForm.querySelector('input[name="language"]');
+                const nextInput = langForm.querySelector('input[name="next"]');
+
+                if (langInput) langInput.value = lang;
+                if (nextInput) nextInput.value = window.location.pathname + window.location.search;
+
+                langForm.submit();
+            });
+        });
+
+        function initPasswordToggles(scope = document) {
+            const buttons = scope.querySelectorAll('[data-password-toggle]');
+            buttons.forEach((button) => {
+                const targetId = button.getAttribute('data-password-toggle');
+                if (!targetId) {
+                    return;
+                }
+                const input = document.getElementById(targetId);
+                if (!input) {
+                    return;
+                }
+                button.addEventListener('click', () => {
+                    const nextType = input.type === 'password' ? 'text' : 'password';
+                    input.type = nextType;
+                    button.classList.toggle('is-visible', nextType === 'text');
+                    const isVisible = nextType === 'text';
+                    const toggleLabel = isVisible
+                        ? "{{ trans('auth.hide_password', default='Hide password') }}"
+                        : "{{ trans('auth.show_password', default='Show password') }}";
+                    button.setAttribute('aria-label', toggleLabel);
+                });
+            });
+        }
+
+        initPasswordToggles();
+
+        // Auth logic
+        const supabase = window.supabase;
+        const syncCookie = window.syncSupabaseCookie || (() => { });
+        const params = new URLSearchParams(window.location.search);
+        const redirectTo = params.get('redirect') || '/';
+        const OAUTH_REDIRECT_KEY = 'postOAuthRedirect';
+        const AUTH_I18N = (window.APP_I18N && window.APP_I18N.auth) || {};
+        const authText = (key, fallback) => AUTH_I18N[key] || fallback;
+
+        const rememberOAuthRedirect = (value) => {
+            try {
+                if (window.sessionStorage) {
+                    window.sessionStorage.setItem(OAUTH_REDIRECT_KEY, value);
+                }
+            } catch (err) { }
+        };
+
+        const clearOAuthRedirect = () => {
+            try {
+                if (window.sessionStorage) {
+                    window.sessionStorage.removeItem(OAUTH_REDIRECT_KEY);
+                }
+            } catch (err) { }
+        };
+
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const signupSuccess = document.getElementById('signup-success');
+        const resetInfo = document.getElementById('reset-info');
+        const signinBtn = document.getElementById('signin-btn');
+        const signupBtn = document.getElementById('signup-btn');
+        const googleBtn = document.getElementById('google-btn');
+        const forgotPasswordLink = document.getElementById('forgot-password-link');
+
+        function showError(message) {
+            loginError.textContent = message;
+            loginError.classList.add('show');
+            signupSuccess.classList.remove('show');
+            resetInfo.classList.remove('show');
+        }
+
+        function showSuccess(message) {
+            signupSuccess.textContent = message;
+            signupSuccess.classList.add('show');
+            loginError.classList.remove('show');
+            resetInfo.classList.remove('show');
+        }
+
+        function showInfo(message) {
+            resetInfo.textContent = message;
+            resetInfo.classList.add('show');
+            loginError.classList.remove('show');
+            signupSuccess.classList.remove('show');
+        }
+
+        function hideAlerts() {
+            loginError.classList.remove('show');
+            signupSuccess.classList.remove('show');
+            resetInfo.classList.remove('show');
+        }
+
+        // Sign in
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlerts();
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            try {
+                signinBtn.disabled = true;
+                signinBtn.textContent = authText('signing_in', 'Signing in...');
+
+                const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+
+                // Use the session returned directly from signInWithPassword
+                syncCookie(data.session);
+                window.location.replace(redirectTo);
+            } catch (e) {
+                // Check if the error is due to unconfirmed email
+                const isEmailNotConfirmed =
+                    e && e.message &&
+                    (e.message.toLowerCase().includes('email not confirmed') ||
+                        e.message.toLowerCase().includes('email address not confirmed') ||
+                        e.message.toLowerCase().includes('confirm your email'));
+
+                if (isEmailNotConfirmed) {
+                    showError(authText('email_not_confirmed', 'Please verify your email address before signing in. Check your inbox for the confirmation email from Supabase Auth.'));
+                } else {
+                    showError((e && e.message) ? e.message : authText('login_error', 'We couldn\'t sign you in. Please check your credentials.'));
+                }
+            } finally {
+                signinBtn.disabled = false;
+                signinBtn.textContent = authText('signin', 'Sign in');
+            }
+        });
+
+        // Sign up
+        signupBtn.addEventListener('click', async () => {
+            hideAlerts();
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            if (!email) {
+                showError(authText('invalid_email', 'Please enter a valid email address.'));
+                return;
+            }
+
+            if (!password || password.length < 8) {
+                showError(authText('password_min', 'Password must be at least 8 characters.'));
+                return;
+            }
+
+            try {
+                signupBtn.disabled = true;
+                signupBtn.textContent = authText('creating', 'Creating account...');
+
+                const cb = new URL('{{ url_for('auth.auth_callback') }}', window.location.origin);
+                cb.searchParams.set('redirect', redirectTo);
+
+                const { data, error } = await supabase.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        emailRedirectTo: cb.toString(),
+                    },
+                });
+
+                const duplicateEmailByError =
+                    !!error &&
+                    ((error.status === 400 &&
+                        typeof error.message === 'string' &&
+                        /already (registered|exists)/i.test(error.message)) ||
+                        error.message === 'User already registered');
+
+                const duplicateEmailByUser = !error && (!data || !data.user);
+
+                const duplicateEmailByIdentity =
+                    !error &&
+                    data &&
+                    data.user &&
+                    (!Array.isArray(data.user.identities) || data.user.identities.length === 0);
+
+                if (duplicateEmailByError || duplicateEmailByUser || duplicateEmailByIdentity) {
+                    // Supabase can return a success payload without identities when the email already exists.
+                    showError(
+                        authText(
+                            'signup_email_exists',
+                            'An account already exists for this email. Try signing in or recovering your password.'
+                        )
+                    );
+                    return;
+                }
+
+                if (error) {
+                    throw error;
+                }
+
+                if (data && data.session) {
+                    // Use the session returned directly from signUp
+                    syncCookie(data.session);
+                    window.location.replace(redirectTo);
+                    return;
+                }
+
+                syncCookie(null);
+                showSuccess(authText('signup_success', 'Account created! Please check your email to confirm your account. The email should be from Supabase Auth.'));
+            } catch (e) {
+                showError((e && e.message) ? e.message : authText('signup_error', 'We couldn\'t create the account. Please try again.'));
+            } finally {
+                signupBtn.disabled = false;
+                signupBtn.textContent = authText('create_account', 'Create account');
+            }
+        });
+
+        // Google OAuth
+        googleBtn.addEventListener('click', async () => {
+            hideAlerts();
+
+            try {
+                rememberOAuthRedirect(redirectTo || '/');
+                const cb = new URL('{{ url_for('auth.auth_callback') }}', window.location.origin);
+
+                const { error } = await supabase.auth.signInWithOAuth({
+                    provider: 'google',
+                    options: {
+                        redirectTo: cb.toString(),
+                        queryParams: { access_type: 'offline', prompt: 'consent' }
+                    }
+                });
+
+                if (error) {
+                    clearOAuthRedirect();
+                    throw error;
+                }
+            } catch (e) {
+                clearOAuthRedirect();
+                showError((e && e.message) ? e.message : authText('google_error', 'We couldn\'t sign in with Google. Please try again.'));
+            }
+        });
+
+        // Forgot password
+        forgotPasswordLink.addEventListener('click', async (e) => {
+            e.preventDefault();
+            hideAlerts();
+
+            const email = document.getElementById('email').value.trim();
+
+            if (!email) {
+                showError(authText('email_required', 'Please enter your email address first.'));
+                document.getElementById('email').focus();
+                return;
+            }
+
+            try {
+                const cb = new URL('{{ url_for('auth.auth_callback') }}', window.location.origin);
+                cb.searchParams.set('redirect', redirectTo);
+
+                const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                    redirectTo: cb.toString(),
+                });
+
+                if (error) throw error;
+
+                showInfo(authText('reset_email_sent', 'Password reset email sent! Please check your inbox.'));
+            } catch (e) {
+                showError((e && e.message) ? e.message : authText('reset_error', 'We couldn\'t send the password reset email. Please try again.'));
+            }
+        });
+    </script>
+</body>
+
+</html>

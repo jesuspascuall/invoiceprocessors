@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="content-header">
+    <div class="content-title">
+        <div class="breadcrumb">
+            <a href="{{ url_for('integrations.index', mailbox_id=mailbox.id) }}">
+                {{ trans('menu.integrations', default='Integrations') }}
+            </a>
+            <span>/</span>
+            <a href="{{ url_for('factusol.factusol_index', mailbox_id=mailbox.id) }}">
+                Factusol Cloud
+            </a>
+            <span>/</span>
+            <span>{{ trans('integrations.factusol.select_empresa', default='Seleccionar empresa') }}</span>
+        </div>
+        <h1>{{ trans('integrations.factusol.select_empresa_title', default='Seleccionar empresa') }}</h1>
+        <p class="text-muted">{{ trans('integrations.factusol.select_empresa_desc', default='Elige la empresa de Factusol con la que trabajar') }}</p>
+    </div>
+</div>
+
+<div class="dynamics-container">
+    <div class="dynamics-card">
+        <div class="card-header">
+            <h2>{{ trans('integrations.factusol.available_empresas', default='Empresas disponibles') }}</h2>
+        </div>
+
+        <div class="card-body">
+            {% if empresas %}
+            <form action="{{ url_for('factusol.factusol_select_empresa', mailbox_id=mailbox.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="empresa-list">
+                    {% for empresa in empresas %}
+                    <label class="empresa-option">
+                        <input
+                            type="radio"
+                            name="empresa_id"
+                            value="{{ empresa.CODEMP }}"
+                            required
+                        >
+                        <input type="hidden" name="empresa_nombre" value="{{ empresa.NOMEMP }}">
+                        <div class="empresa-info">
+                            <span class="empresa-code">{{ empresa.CODEMP }}</span>
+                            <span class="empresa-name">{{ empresa.NOMEMP }}</span>
+                        </div>
+                        <svg class="check-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                    </label>
+                    {% endfor %}
+                </div>
+
+                <div class="form-actions">
+                    <a href="{{ url_for('factusol.factusol_index', mailbox_id=mailbox.id) }}" class="button secondary">
+                        {{ trans('common.cancel', default='Cancelar') }}
+                    </a>
+                    <button type="submit" class="button primary">
+                        {{ trans('integrations.factusol.select_and_continue', default='Seleccionar y continuar') }}
+                    </button>
+                </div>
+            </form>
+            {% else %}
+            <div class="empty-state">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <h3>{{ trans('integrations.factusol.no_empresas', default='No se encontraron empresas') }}</h3>
+                <p>{{ trans('integrations.factusol.no_empresas_desc', default='Verifica que tienes empresas configuradas en Factusol y que las credenciales son correctas.') }}</p>
+                <a href="{{ url_for('factusol.factusol_connect', mailbox_id=mailbox.id) }}" class="button secondary">
+                    {{ trans('integrations.factusol.reconfigure', default='Reconfigurar credenciales') }}
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.empresa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.empresa-option {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 2px solid var(--border-color, #dee2e6);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.empresa-option:hover {
+    border-color: var(--primary-color, #0066cc);
+    background: rgba(0, 102, 204, 0.02);
+}
+
+.empresa-option input[type="radio"] {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+}
+
+.empresa-option input[type="radio"]:checked + .empresa-info + .check-icon {
+    opacity: 1;
+}
+
+.empresa-option:has(input:checked) {
+    border-color: var(--primary-color, #0066cc);
+    background: rgba(0, 102, 204, 0.05);
+}
+
+.empresa-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.empresa-code {
+    font-size: 0.875rem;
+    color: var(--text-muted, #6c757d);
+    font-family: monospace;
+}
+
+.empresa-name {
+    font-weight: 500;
+}
+
+.check-icon {
+    opacity: 0;
+    color: var(--primary-color, #0066cc);
+    transition: opacity 0.15s ease;
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+}
+
+.empty-state svg {
+    color: var(--text-muted, #6c757d);
+    margin-bottom: 1rem;
+}
+
+.empty-state h3 {
+    margin: 0 0 0.5rem;
+}
+
+.empty-state p {
+    color: var(--text-muted, #6c757d);
+    margin: 0 0 1.5rem;
+}
+</style>
+
+<script>
+// Handle hidden empresa_nombre field
+document.querySelectorAll('.empresa-option input[type="radio"]').forEach(radio => {
+    radio.addEventListener('change', function() {
+        // Remove all empresa_nombre from other options
+        document.querySelectorAll('.empresa-option input[name="empresa_nombre"]').forEach(hidden => {
+            hidden.disabled = true;
+        });
+        // Enable only the selected one
+        const hiddenInput = this.closest('.empresa-option').querySelector('input[name="empresa_nombre"]');
+        if (hiddenInput) {
+            hiddenInput.disabled = false;
+        }
+    });
+});
+
+// Initially disable all hidden inputs except if one is selected
+document.querySelectorAll('.empresa-option input[name="empresa_nombre"]').forEach(hidden => {
+    hidden.disabled = true;
+});
+</script>
+{% endblock %}

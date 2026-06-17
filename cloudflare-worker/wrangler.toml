@@ -1,0 +1,11 @@
+name = "invoice-email-handler"
+main = "email-handler.js"
+compatibility_date = "2024-01-01"
+
+# Variables for local development (wrangler dev)
+# For production, set these in Cloudflare Dashboard: Workers & Pages > Settings > Variables
+[vars]
+EMAIL_WEBHOOK_URL = "https://app.invoiceprocessors.com/api/webhooks/email/inbound"
+# EMAIL_WEBHOOK_SECRET should be set in Cloudflare Dashboard for production
+# For local testing only:
+# EMAIL_WEBHOOK_SECRET = "your-secret-here"

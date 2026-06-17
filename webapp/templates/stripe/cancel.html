@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% set menu_active = 'profile' %}
+{% block body %}
+<style>
+  .cancel-container{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;gap:20px}
+  .cancel-icon{width:80px;height:80px;border-radius:50%;background:#fef3c7;display:flex;align-items:center;justify-content:center}
+  .cancel-icon svg{width:48px;height:48px;color:#d97706}
+  .cancel-title{font-size:2rem;font-weight:700;margin:0}
+  .cancel-message{color:var(--muted);font-size:1.1rem;max-width:500px;margin:0}
+  .cancel-actions{display:flex;gap:12px;margin-top:20px}
+</style>
+
+<div class="cancel-container">
+  <div class="cancel-icon">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+    </svg>
+  </div>
+
+  <h1 class="cancel-title">{{ stripe_strings.payment_cancelled or 'Payment cancelled' }}</h1>
+
+  <p class="cancel-message">
+    {{ stripe_strings.payment_cancelled_description or 'The payment flow was cancelled. Your current subscription remains unchanged. You can try again from your profile whenever you want.' }}
+  </p>
+
+  <div class="cancel-actions">
+    <a href="{{ url_for('profile.subscription') }}" class="btn btn--primary">{{ subscription_strings.view_benefits or 'View available plans' }}</a>
+    <a href="{{ url_for('mailbox.mailbox') }}" class="btn btn--secondary">{{ stripe_strings.back_to_mailbox or mailbox_strings.back_to_mailbox or 'Return to mailbox' }}</a>
+  </div>
+</div>
+{% endblock %}

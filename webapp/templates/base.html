@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="{{ current_lang or 'es' }}">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ title or trans('common.app_name', default='Invoices') }}</title>
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='logo.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=config.get('ASSET_VERSION', '1')) }}">
+  <script>
+    // Define translations and language BEFORE the module script
+    window.APP_I18N = {{ ui_translations | tojson }};
+    window.CURRENT_LANG = "{{ current_lang or 'es' }}";
+  </script>
+  <script type="module">
+    import { createSupabaseClient } from '{{ url_for('static', filename='js/supabase-lite.js') }}';
+    const SUPABASE_URL = "{{ SUPABASE_URL }}";
+    const SUPABASE_ANON_KEY = "{{ SUPABASE_ANON_KEY }}";
+    const supabase = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Exponer global en ventana para otras plantillas
+    window.supabase = supabase;
+
+    const requireAuth = {{ 'true' if require_auth|default (true) else 'false' }};
+
+    const COOKIE_NAME = 'sb-access-token';
+
+    function syncAuthCookie(session) {
+      const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+      if (!session || !session.access_token) {
+        document.cookie = `${COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax${secureFlag}`;
+        return;
+      }
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      let maxAge = Number.isFinite(session.expires_in) ? Number(session.expires_in) : 3600;
+      if (session.expires_at) {
+        const delta = Number(session.expires_at) - nowSeconds;
+        if (Number.isFinite(delta) && delta > 0) {
+          maxAge = delta;
+        }
+      }
+      maxAge = Math.max(60, Math.min(maxAge, 60 * 60 * 24 * 30));
+      document.cookie = `${COOKIE_NAME}=${session.access_token}; path=/; SameSite=Lax; Max-Age=${Math.trunc(maxAge)}${secureFlag}`;
+    }
+
+    window.syncSupabaseCookie = syncAuthCookie;
+
+    let cachedSession = null;
+    let cachedAt = 0;
+    const SESSION_TTL_MS = 30_000;
+
+    async function loadSession(force = false) {
+      const now = Date.now();
+      if (!force && cachedSession && (now - cachedAt) < SESSION_TTL_MS) {
+        return cachedSession;
+      }
+      const { data: { session } } = await supabase.auth.getSession();
+      cachedSession = session ?? null;
+      cachedAt = now;
+      syncAuthCookie(cachedSession);
+      return cachedSession;
+    }
+
+    window.getSupabaseSession = loadSession;
+
+    function isSameOrigin(resource) {
+      try {
+        const url = new URL(resource, window.location.origin);
+        return url.origin === window.location.origin;
+      } catch (err) {
+        return true;
+      }
+    }
+
+    const originalFetch = window.fetch.bind(window);
+
+    async function authFetch(input, init) {
+      let nextInput = input;
+      let nextInit = init;
+      const resource = input instanceof Request ? input.url : (typeof input === 'string' ? input : String(input || ''));
+      if (resource && isSameOrigin(resource)) {
+        const session = await loadSession();
+        const token = session && session.access_token;
+        if (token) {
+          const headers = new Headers(
+            (init && init.headers) ||
+            (input instanceof Request ? input.headers : undefined) ||
+            {},
+          );
+          if (!headers.has('Authorization')) {
+            headers.set('Authorization', `Bearer ${token}`);
+          }
+          if (!headers.has('X-Supabase-Auth')) {
+            headers.set('X-Supabase-Auth', token);
+          }
+          if (input instanceof Request) {
+            nextInput = new Request(input, { ...(init || {}), headers });
+            nextInit = undefined;
+          } else {
+            nextInit = { ...(init || {}), headers };
+          }
+        }
+      }
+      return originalFetch(nextInput, nextInit);
+    }
+
+    window.supabaseFetch = authFetch;
+    window.fetch = authFetch;
+
+    supabase.auth.onAuthStateChange((_event, session) => {
+      cachedSession = session ?? null;
+      cachedAt = Date.now();
+      syncAuthCookie(cachedSession);
+      if (!session && requireAuth) {
+        const target = new URL("{{ url_for('auth.login') }}", window.location.origin);
+        target.searchParams.set('redirect', window.location.pathname + window.location.search);
+        window.location.replace(target.toString());
+      }
+    });
+
+    // En páginas protegidas, si no hay sesión, redirige a /login
+    if (requireAuth) {
+      const session = await loadSession();
+      if (!session) {
+        const target = new URL("{{ url_for('auth.login') }}", window.location.origin);
+        // Añadimos redirect param para volver después de login
+        target.searchParams.set('redirect', window.location.pathname + window.location.search);
+        window.location.replace(target.toString());
+      }
+    }
+
+  </script>
+</head>
+
+<body
+  style="--validation-loading-label: {{ trans('validation.validating_suffix', default=' · Validating...') | tojson }};">
+  <div class="app">
+    <aside id="appSidebar" class="sidebar" data-role="sidebar">
+      <div class="sidebar-inner">
+        <div class="sidebar-scroll">
+          <div class="brand">
+            <img src="{{ url_for('static', filename='logo.ico') }}" alt="Logo" width="50" height="50"
+              style="display: block; filter: brightness(0) invert(1);">
+            <div class="title">Invoice processors</div>
+          </div>
+          {% set processor_nav_id = mailbox_id or active_processor_id %}
+          {% set processor_nav_name = mailbox_name or active_processor_name %}
+          <nav class="menu">
+            <a href="{{ url_for('home.index') }}" class="{% if menu_active=='home' %}active{% endif %}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                class="lucide lucide-house-icon lucide-house" aria-hidden="true">
+                <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+                <path
+                  d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+              {{ trans('menu.home', default='Home') }}
+            </a>
+            <div class="subnav" data-role="processor-subnav" {% if not processor_nav_id %}hidden{% endif %}>
+              <div class="muted" style="padding:0 12px 6px" data-role="active-processor-name">{{ processor_nav_name or
+                processor_nav_id or trans('menu.no_processor', default='No processor') }}</div>
+              <a href="{% if processor_nav_id %}{{ url_for('mailbox.mailbox_import', mailbox_id=processor_nav_id) }}{% else %}#{% endif %}"
+                class="{% if active_tab=='importar' %}active{% endif %}" data-role="processor-link"
+                data-href-template="{{ url_for('mailbox.mailbox_import', mailbox_id='__PID__') }}" {% if not
+                processor_nav_id %}aria-disabled="true" {% endif %}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                  <polyline points="7 10 12 5 17 10" />
+                  <line x1="12" y1="5" x2="12" y2="17" />
+                </svg>
+                {{ trans('menu.import', default='Import') }}
+              </a>
+              <a href="{% if processor_nav_id %}{{ url_for('mailbox.mailbox_documentos', mailbox_id=processor_nav_id) }}{% else %}#{% endif %}"
+                class="{% if active_tab=='documentos' %}active{% endif %}" data-role="processor-link"
+                data-href-template="{{ url_for('mailbox.mailbox_documentos', mailbox_id='__PID__') }}" {% if not
+                processor_nav_id %}aria-disabled="true" {% endif %}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="16" y1="17" x2="8" y2="17" />
+                  <line x1="10" y1="9" x2="8" y2="9" />
+                </svg>
+                {{ trans('menu.documents', default='Documents') }}
+              </a>
+              <a href="{% if processor_nav_id %}{{ url_for('mailbox.mailbox_campos', mailbox_id=processor_nav_id) }}{% else %}#{% endif %}"
+                class="{% if active_tab=='campos' %}active{% endif %}" data-role="processor-link"
+                data-href-template="{{ url_for('mailbox.mailbox_campos', mailbox_id='__PID__') }}" {% if not
+                processor_nav_id %}aria-disabled="true" {% endif %}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" />
+                  <line x1="9" y1="8" x2="15" y2="8" />
+                  <line x1="17" y1="16" x2="23" y2="16" />
+                  <circle cx="4" cy="12" r="2" />
+                  <circle cx="12" cy="4" r="2" />
+                  <circle cx="20" cy="8" r="2" />
+                </svg>
+                {{ trans('menu.fields', default='Fields') }}
+              </a>
+              <a href="{% if processor_nav_id %}{{ url_for('mailbox.mailbox_exportar', mailbox_id=processor_nav_id) }}{% else %}#{% endif %}"
+                class="{% if active_tab=='exportar' %}active{% endif %}" data-role="processor-link"
+                data-href-template="{{ url_for('mailbox.mailbox_exportar', mailbox_id='__PID__') }}" {% if not
+                processor_nav_id %}aria-disabled="true" {% endif %}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                {{ trans('menu.export', default='Export') }}
+              </a>
+              <a href="{% if processor_nav_id %}{{ url_for('mailbox.mailbox_contactos', mailbox_id=processor_nav_id) }}{% else %}#{% endif %}"
+                class="{% if active_tab=='contactos' %}active{% endif %}" data-role="processor-link"
+                data-href-template="{{ url_for('mailbox.mailbox_contactos', mailbox_id='__PID__') }}" {% if not
+                processor_nav_id %}aria-disabled="true" {% endif %}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="8.5" cy="7" r="4" />
+                  <path d="M20 8v6" />
+                  <path d="M23 11h-6" />
+                </svg>
+                {{ trans('menu.contacts', default='Contacts') }}
+              </a>
+              <a href="{% if processor_nav_id %}{{ url_for('integrations.index', mailbox_id=processor_nav_id) }}{% else %}#{% endif %}"
+                class="{% if active_tab=='integrations' %}active{% endif %}" data-role="processor-link"
+                data-href-template="{{ url_for('integrations.index', mailbox_id='__PID__') }}" {% if not
+                processor_nav_id %}aria-disabled="true" {% endif %}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path
+                    d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                </svg>
+                {{ trans('menu.integrations', default='Integrations') }}
+              </a>
+            </div>
+          </nav>
+          <div class="sidebar-footer">
+            <div class="account-dropdown" data-role="account-dropdown">
+              <button type="button" class="account-button" data-role="account-toggle" aria-haspopup="true"
+                aria-expanded="false">
+                <div class="account-avatar">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </div>
+                <div class="account-label">
+                  <span>{{ trans('menu.account_button_label', default='Account') }}</span>
+                  <small>
+                    {% if subscription_plan_name %}
+                    {{ subscription_plan_name }}
+                    {% else %}
+                    {{ trans('menu.free_plan', default='Free plan') }}
+                    {% endif %}
+                  </small>
+                  <small
+                    class="usage-info{% if user_usage_info and user_usage_info.status %} usage-info--{{ user_usage_info.status }}{% endif %}">
+                    {% if user_usage_info %}
+                    {% if user_usage_info.limit %}
+                    {{ trans('menu.usage_credits', default='{used} / {total} facturas',
+                    used=user_usage_info.current_count, total=user_usage_info.limit) }}
+                    {% else %}
+                    {{ user_usage_info.current_count }} {{ trans('menu.invoices_label', default='facturas') }}
+                    {% endif %}
+                    {% else %}
+                    {{ trans('menu.usage_credits', default='{used} / {total} facturas', used=0, total=20) }}
+                    {% endif %}
+                  </small>
+                </div>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              <div class="account-menu" data-role="account-menu" hidden role="menu">
+                <div class="language-selector" data-role="language-selector">
+                  <button type="button" class="language-toggle" data-role="language-toggle" aria-haspopup="true"
+                    aria-expanded="false">
+                    <span>{{ trans('menu.language_selector', default='Language: {language}',
+                      language=current_language_label) }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                      aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                  <div class="language-options" data-role="language-options" role="menu" hidden>
+                    {% for lang in available_languages %}
+                    <button type="button" class="language-choice{% if lang.code == current_lang %} active{% endif %}"
+                      data-role="language-choice" data-language="{{ lang.code }}" role="menuitemradio"
+                      aria-checked="{{ 'true' if lang.code == current_lang else 'false' }}">
+                      <span>{{ lang.label }}</span>
+                      {% if lang.code == current_lang %}
+                      <span aria-hidden="true">✓</span>
+                      {% endif %}
+                    </button>
+                    {% endfor %}
+                  </div>
+                </div>
+                <a href="{{ url_for('profile.account') }}" data-role="account-item" role="menuitem">
+                  {{ trans('menu.account', default='Profile') }}
+                </a>
+                <a href="{{ url_for('profile.subscription') }}" data-role="account-item"
+                  data-account-action="subscription" role="menuitem">
+                  {{ trans('menu.subscription', default='Subscription') }}
+                </a>
+                <a href="{{ url_for('profile.feedback') }}" data-role="account-item" data-account-action="feedback"
+                  role="menuitem">
+                  {{ trans('menu.feedback', default='Suggestion box') }}
+                </a>
+                <a href="{{ url_for('auth.logout') }}" id="signout-link" data-role="account-item" role="menuitem">
+                  {{ trans('menu.logout', default='Sign out') }}
+                </a>
+              </div>
+            </div>
+          </div>
+          <form id="language-form" method="post" action="{{ url_for('profile.change_language') }}"
+            style="display:none;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="language" value="{{ current_lang }}">
+            <input type="hidden" name="next" value="">
+          </form>
+        </div>
+      </div>
+    </aside>
+    <main class="content">
+      <button type="button" class="sidebar-toggle" data-role="sidebar-toggle" aria-controls="appSidebar"
+        aria-expanded="false">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        {{ trans('menu.toggle_navigation', default='Menu') }}
+      </button>
+      <div class="alerts">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert {{ category }}">{{ message }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+      </div>
+      {% block body %}{% endblock %}
+    </main>
+  </div>
+  <div class="sidebar-scrim" data-role="sidebar-scrim" hidden></div>
+  <script>
+    (() => {
+      const sidebar = document.getElementById('appSidebar');
+      const toggle = document.querySelector('[data-role="sidebar-toggle"]');
+      const scrim = document.querySelector('[data-role="sidebar-scrim"]');
+      if (!sidebar || !toggle || !scrim) {
+        return;
+      }
+      const root = document.body;
+      const mq = window.matchMedia('(max-width: 1279px)');
+
+      const syncSidebarAccessibility = (isOpen) => {
+        if (!mq.matches) {
+          sidebar.removeAttribute('aria-hidden');
+          sidebar.removeAttribute('inert');
+          return;
+        }
+        if (isOpen) {
+          sidebar.removeAttribute('aria-hidden');
+          sidebar.removeAttribute('inert');
+        } else {
+          sidebar.setAttribute('aria-hidden', 'true');
+          sidebar.setAttribute('inert', '');
+        }
+      };
+
+      const setExpanded = (isOpen) => {
+        root.classList.toggle('sidebar-open', isOpen);
+        toggle.setAttribute('aria-expanded', String(isOpen));
+        scrim.hidden = !isOpen;
+        scrim.classList.toggle('is-visible', isOpen);
+        syncSidebarAccessibility(isOpen);
+      };
+
+      const closeSidebar = () => {
+        if (!root.classList.contains('sidebar-open')) {
+          return;
+        }
+        setExpanded(false);
+      };
+
+      const openSidebar = () => {
+        if (root.classList.contains('sidebar-open')) {
+          return;
+        }
+        setExpanded(true);
+      };
+
+      toggle.addEventListener('click', () => {
+        if (root.classList.contains('sidebar-open')) {
+          closeSidebar();
+        } else {
+          openSidebar();
+        }
+      });
+
+      scrim.addEventListener('click', closeSidebar);
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && root.classList.contains('sidebar-open')) {
+          closeSidebar();
+          toggle.focus();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (!mq.matches) {
+          setExpanded(false);
+        } else if (!root.classList.contains('sidebar-open')) {
+          syncSidebarAccessibility(false);
+        }
+      });
+
+      sidebar.addEventListener('click', (event) => {
+        const target = event.target.closest('a, button');
+        if (!target) {
+          return;
+        }
+        if (mq.matches) {
+          setTimeout(closeSidebar, 150);
+        }
+      });
+      syncSidebarAccessibility(false);
+    })();
+
+    (() => {
+      const dropdown = document.querySelector('[data-role="account-dropdown"]');
+      if (!dropdown) {
+        return;
+      }
+      const toggle = dropdown.querySelector('[data-role="account-toggle"]');
+      const menu = dropdown.querySelector('[data-role="account-menu"]');
+      const languageToggle = dropdown.querySelector('[data-role="language-toggle"]');
+      const languageMenu = dropdown.querySelector('[data-role="language-options"]');
+      const languageChoices = dropdown.querySelectorAll('[data-role="language-choice"]');
+      const languageForm = document.getElementById('language-form');
+
+      const closeMenu = () => {
+        if (menu.hidden) {
+          return;
+        }
+        menu.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+        closeLanguageMenu();
+      };
+
+      const openMenu = () => {
+        if (!menu.hidden) {
+          return;
+        }
+        menu.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+      };
+
+      const closeLanguageMenu = () => {
+        if (!languageMenu || languageMenu.hidden) {
+          return;
+        }
+        languageMenu.hidden = true;
+        if (languageToggle) {
+          languageToggle.setAttribute('aria-expanded', 'false');
+        }
+      };
+
+      toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (menu.hidden) {
+          openMenu();
+        } else {
+          closeMenu();
+        }
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!dropdown.contains(event.target)) {
+          closeMenu();
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          closeMenu();
+          toggle.focus();
+        }
+      });
+
+      menu.addEventListener('click', (event) => {
+        const target = event.target.closest('[data-role="account-item"]');
+        if (!target) {
+          return;
+        }
+        if (target.tagName === 'BUTTON') {
+          event.preventDefault();
+        }
+        closeMenu();
+      });
+
+      if (languageToggle && languageMenu) {
+        languageToggle.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (menu.hidden) {
+            openMenu();
+          }
+          const expanded = languageToggle.getAttribute('aria-expanded') === 'true';
+          if (expanded) {
+            languageMenu.hidden = true;
+            languageToggle.setAttribute('aria-expanded', 'false');
+          } else {
+            // Position the language menu to the right of the toggle button
+            const rect = languageToggle.getBoundingClientRect();
+            languageMenu.style.top = rect.top + 'px';
+            languageMenu.style.left = (rect.right + 8) + 'px';
+            languageMenu.hidden = false;
+            languageToggle.setAttribute('aria-expanded', 'true');
+          }
+        });
+      }
+
+      if (languageChoices.length && languageForm) {
+        languageChoices.forEach((choice) => {
+          choice.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const code = choice.getAttribute('data-language');
+            if (!code) {
+              return;
+            }
+            const languageInput = languageForm.querySelector('input[name="language"]');
+            if (languageInput) {
+              languageInput.value = code;
+            }
+            const nextInput = languageForm.querySelector('input[name="next"]');
+            if (nextInput) {
+              nextInput.value = window.location.pathname + window.location.search;
+            }
+            closeMenu();
+            languageForm.submit();
+          });
+        });
+      }
+    })();
+
+    // Auto-hide success alerts after 10 seconds
+    (() => {
+      const successAlerts = document.querySelectorAll('.alert.success');
+      successAlerts.forEach((alert) => {
+        setTimeout(() => {
+          alert.classList.add('fade-out');
+          setTimeout(() => {
+            alert.remove();
+          }, 300); // Wait for fade-out animation to complete
+        }, 10000); // 10 seconds
+      });
+    })();
+  </script>
+</body>
+
+</html>

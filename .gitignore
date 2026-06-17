@@ -1,0 +1,23 @@
+node_modules/
+.env
+*.env
+# supabase/
+
+# Logs
+logs/
+*.log
+
+# Python
+*.pyc
+__pycache__/
+.venv/
+venv/
+
+# Uploads
+
+# Claude Code configuration
+.claude/
+AGENTS.md
+CLAUDE.md
+.mcp.json
+

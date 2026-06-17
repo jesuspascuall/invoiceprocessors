@@ -1,0 +1,916 @@
+﻿{% extends 'base.html' %}
+{% block body %}
+<!-- Realtime Status Integration -->
+<script>
+  window.currentUserId = "{{ g.supabase_owner_id or '' }}";
+</script>
+<script src="{{ url_for('static', filename='js/processing_status.js') }}"></script>
+<div id="processing-status-indicator"
+  style="display:none; position:fixed; bottom:20px; right:20px; background:#333; color:#fff; padding:10px; border-radius:5px; z-index:9999;">
+</div>
+
+{% set mailbox_id = mailbox_id %}
+{% set fallback_title = trans('mailbox.fallback_title', default='Mailbox: {id}', id=mailbox_id) %}
+{% set display_title = mailbox_name or fallback_title %}
+<h1 class="page-title">{{ display_title }}</h1>
+{% if active_tab == 'importar' %}
+<div class="panel" id="importar-root" data-mailbox="{{ mailbox_id }}" data-stats='{{ (stats or {})|tojson }}'
+  data-tracker='{{ tracker|default({})|tojson }}'>
+  <div class="row import-header">
+    <div class="import-title">
+      <h2 class="import-title-heading" style="margin:0 0 8px">{{ trans('import.title', default='Import invoices') }}
+      </h2>
+    </div>
+    <div class="status-strip" id="import-status">
+      <div class="status-item" data-kind="pending">
+        <span class="status-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="6" />
+            <line x1="15.5" y1="15.5" x2="20" y2="20" />
+          </svg>
+        </span>
+        <div class="status-label"><span class="status-count" id="stat-pending">{{ stats.pending if stats else 0
+            }}</span><span class="status-text">{{ trans('import.status_pending', default='Pending review') }}</span>
+        </div>
+      </div>
+      <div class="status-item is-clickable" data-kind="errors" role="button" tabindex="0" aria-haspopup="dialog"
+        aria-expanded="false">
+        <span class="status-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="7" />
+            <path d="M9.5 9.5l5 5" />
+            <path d="M14.5 9.5l-5 5" />
+          </svg>
+        </span>
+        <div class="status-label"><span class="status-count" id="stat-errors">{{ stats.errors if stats else 0
+            }}</span><span class="status-text">{{ trans('import.status_errors', default='Errors') }}</span></div>
+      </div>
+      <div class="status-item is-clickable" data-kind="processing" role="button" tabindex="0" aria-haspopup="dialog"
+        aria-expanded="false">
+        <span class="status-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 8v4l2.5 2.5" />
+          </svg>
+        </span>
+        <div class="status-label"><span class="status-count" id="stat-processing">{{ stats.processing if stats else 0
+            }}</span><span class="status-text">{{ trans('import.status_processing', default='Processing') }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dropzone" class="dropzone" aria-label="{{ trans('import.drag_here', default='Drag documents here') }}">
+    <div class="dz-inner">
+      <div class="dz-title">{{ trans('import.drag_drop', default='Drag and drop documents') }}</div>
+      <div class="dz-sub">{{ trans('import.or_use_buttons', default='or use the buttons below') }}</div>
+      <ul id="selected-preview" class="dz-selected" aria-live="polite"></ul>
+    </div>
+  </div>
+
+  <form id="import-form" method="post" enctype="multipart/form-data"
+    style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+    <input id="file-input" name="files" type="file" multiple accept=".pdf,.xml,.jpg,.jpeg,.png,.tif,.tiff" hidden />
+    <button id="btn-elegir" class="btn" type="button">{{ trans('import.choose_files', default='Choose files')
+      }}</button>
+    <button id="btn-procesar" class="btn primary" type="button">{{ trans('import.process', default='Process')
+      }}</button>
+  </form>
+
+  <div id="import-feedback" class="import-feedback" aria-live="polite" hidden></div>
+
+  <div style="margin-top:24px">
+    <h3 style="margin:0 0 8px">{{ trans('import.pending_review', default='Pending review') }}</h3>
+    <div id="pending-wrapper">
+      <table id="unreviewed-table" {% if not records or records|length==0 %}style="display:none" {% endif %}>
+        <thead>
+          <tr>
+            <th class="col-id">{{ trans('table.id', default='ID') }}</th>
+            <th>{{ trans('table.name', default='Name') }}</th>
+            <th>{{ trans('table.registration_date', default='Registration date') }}</th>
+            <th>{{ trans('table.contact', default='Contact') }}</th>
+            <th>{{ trans('table.amount', default='Amount') }}</th>
+            <th class="actions-col">{{ trans('actions.actions', default='Actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records or [] %}
+          {% set contact = r.get('contact') or {} %}
+          {% set _display_id = r.get('id_user') if r.get('id_user') is not none else r.get('id') %}
+          <tr class="doc-row pending-row" data-invoice-number="{{ r.get('invoice_number') or '' }}"
+            data-invoice-id="{{ r.get('id') or '' }}"
+            data-invoice-id-user="{{ _display_id if _display_id is not none else '' }}"
+            data-doc-name="{{ r.get('doc_name') or '' }}" data-created-at="{{ r.get('created_at') or '' }}"
+            style="cursor:pointer">
+            <td class="col-id">{% if _display_id is not none %}{{ "%04d"|format(_display_id) }}{% else %}-{% endif %}
+            </td>
+            <td>
+              <span class="doc-label">{{ r.get('doc_name') or '-' }}</span>
+              {% if r.get('_is_new') %}
+              <span class="badge-new">{{ trans('table.new_badge', default='New') }}</span>
+              {% endif %}
+            </td>
+            <td>{{ r.get('created_at_display') or '-' }}</td>
+            <td>
+              <div>{{ contact.get('name') or '-' }}</div>
+              {% if contact.get('tax_id') %}
+              <div class="contact-meta">{{ contact.get('tax_id') }}</div>
+              {% endif %}
+            </td>
+            <td>{{ r.get('gross_worth') or '-' }}</td>
+            <td class="actions-cell">
+              <div class="actions-stack">
+                <button class="action-btn action-edit" type="button" data-action="edit"
+                  data-invoice-number="{{ r.get('invoice_number') or '' }}" data-invoice-id="{{ r.get('id') or '' }}"
+                  data-doc-name="{{ r.get('doc_name') or '' }}" title="{{ trans('actions.edit', default='Edit') }}"
+                  aria-label="{{ trans('actions.edit', default='Edit') }}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 20h4.25L20.37 7.88a2.4 2.4 0 0 0-3.39-3.39L4.86 16.61z" />
+                    <path d="m14.83 5.17 4 4" />
+                    <path d="M4 20v-4.25" />
+                  </svg>
+                </button>
+                <button class="action-btn action-reprocess" type="button" data-action="reprocess"
+                  data-invoice-number="{{ r.get('invoice_number') or '' }}" data-invoice-id="{{ r.get('id') or '' }}"
+                  data-doc-name="{{ r.get('doc_name') or '' }}"
+                  title="{{ trans('actions.reprocess', default='Reprocess') }}"
+                  aria-label="{{ trans('actions.reprocess', default='Reprocess') }}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 6.5A9 9 0 0 0 6.3 4.3L4 6.5" />
+                    <path d="M3 3v5h5" />
+                    <path d="M3 17.5A9 9 0 0 0 17.7 19.7L20 17.5" />
+                    <path d="M21 21v-5h-5" />
+                  </svg>
+                </button>
+                <button class="action-btn action-delete" type="button" data-action="delete"
+                  data-invoice-number="{{ r.get('invoice_number') or '' }}" data-invoice-id="{{ r.get('id') or '' }}"
+                  data-doc-name="{{ r.get('doc_name') or '' }}" title="{{ trans('actions.delete', default='Delete') }}"
+                  aria-label="{{ trans('actions.delete', default='Delete') }}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 7h12" />
+                    <path d="M10 7V5h4v2" />
+                    <rect x="7.5" y="7" width="9" height="12" rx="1" ry="1" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div id="pending-empty" class="muted" {% if records and records|length> 0 %}style="display:none"{% endif %}>{{
+        trans('import.no_pending', default='No records pending review.') }}</div>
+    </div>
+  </div>
+</div>
+{% elif active_tab == 'documentos' %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-heading__title">{{ trans('documents.title', default='Processed documents') }}</h2>
+    <button id="docs-add-manual" class="btn icon panel-heading__icon" type="button"
+      aria-label="{{ trans('documents.create_manual', default='Create manual invoice') }}">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+        stroke-linejoin="round">
+        <line x1="10" y1="4" x2="10" y2="16" />
+        <line x1="4" y1="10" x2="16" y2="10" />
+      </svg>
+    </button>
+  </div>
+  {% set has_records = records and records|length > 0 %}
+  <div id="docs-table-wrapper" data-mailbox="{{ mailbox_id }}"
+    data-fetch-url="{{ url_for('mailbox.mailbox_documentos_list_json', mailbox_id=mailbox_id) }}"
+    data-page-size="{{ docs_page_size or 50 }}"
+    data-total="{{ docs_total if docs_total is not none else (records|length) }}"
+    data-has-more="{{ 1 if docs_has_more else 0 }}" data-offset="{{ records|length }}">
+    <div class="docs-table-scroll" style="overflow:auto{% if not has_records %};display:none{% endif %}" {% if not
+      has_records %} hidden{% endif %}>
+      <table id="docs-table">
+        <thead>
+          <tr>
+            <th class="col-id">{{ trans('table.id', default='ID') }}</th>
+            <th>{{ trans('table.document', default='Document') }}</th>
+            <th>{{ trans('table.issue_date', default='Issue date') }}</th>
+            <th>{{ trans('table.due_date', default='Due date') }}</th>
+            <th>{{ trans('table.contact', default='Contact') }}</th>
+            <th>{{ trans('table.amount', default='Amount') }}</th>
+            <th class="actions-col">{{ trans('actions.actions', default='Actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if has_records %}
+          {% for r in records %}
+          {% set contact = r.get('contact') or {} %}
+          {% set contact_name = contact.get('name') or r.get('contact_name') %}
+          {% set _display_id = r.get('id_user') if r.get('id_user') is not none else r.get('id') %}
+          <tr class="doc-row" data-invoice-number="{{ r.get('invoice_number') or '' }}"
+            data-invoice-id="{{ r.get('id') or '' }}"
+            data-invoice-id-user="{{ _display_id if _display_id is not none else '' }}"
+            data-doc-name="{{ r.get('doc_name') or '' }}" style="cursor:pointer">
+            <td class="col-id">
+              {% if _display_id is not none %}{{ "%04d"|format(_display_id) }}{% else %}-{% endif %}
+            </td>
+            <td>
+              <span class="doc-label">{{ r.get('doc_name') or '-' }}</span>
+            </td>
+            <td>{{ r.get('issue_date') or '-' }}</td>
+            <td>{{ r.get('due_date') or '-' }}</td>
+            <td>
+              <div>{{ contact_name or '-' }}</div>
+            </td>
+            <td>{{ r.get('gross_worth') if r.get('gross_worth') is not none else '-' }}</td>
+            <td class="actions-cell">
+              <div class="actions-stack">
+                <button class="action-btn action-edit" type="button" data-action="edit"
+                  data-invoice-number="{{ r.get('invoice_number') or '' }}" data-invoice-id="{{ r.get('id') or '' }}"
+                  data-doc-name="{{ r.get('doc_name') or '' }}" title="{{ trans('actions.edit', default='Edit') }}"
+                  aria-label="{{ trans('actions.edit', default='Edit') }}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 20h4.25L20.37 7.88a2.4 2.4 0 0 0-3.39-3.39L4.86 16.61z" />
+                    <path d="m14.83 5.17 4 4" />
+                    <path d="M4 20v-4.25" />
+                  </svg>
+                </button>
+                <button class="action-btn action-delete" type="button" data-action="delete"
+                  data-invoice-number="{{ r.get('invoice_number') or '' }}" data-invoice-id="{{ r.get('id') or '' }}"
+                  data-doc-name="{{ r.get('doc_name') or '' }}" title="{{ trans('actions.delete', default='Delete') }}"
+                  aria-label="{{ trans('actions.delete', default='Delete') }}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 7h12" />
+                    <path d="M10 7V5h4v2" />
+                    <rect x="7.5" y="7" width="9" height="12" rx="1" ry="1" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    <div class="docs-load-more" {% if not docs_has_more or not has_records %} style="display:none" {% endif %}>
+      <button id="docs-load-more" class="load-more-btn" type="button">{{ trans('documents.load_more', default='Load
+        more') }}</button>
+    </div>
+  </div>
+  <p id="docs-empty" class="muted" {% if has_records %} hidden style="display:none" {% endif %}>{{
+    trans('documents.no_records', default='No records yet.') }}</p>
+</div>
+{% elif active_tab == 'campos' %}
+<div class="panel" id="campos-panel" data-mailbox="{{ mailbox_id }}">
+  <div class="campos-header">
+    <h2 class="campos-title">{{ trans('fields.title', default='Fields') }}</h2>
+    <p class="campos-subtitle">{{ trans('fields.subtitle_new', default='Configure which fields will be extracted from invoices. Mandatory fields are always extracted. Enable default fields or create custom fields for each group.') }}</p>
+  </div>
+  <div id="campos-root">
+    {% set prefs = field_prefs or {} %}
+    {% set custom_fields = custom_fields_data or {} %}
+    {% set group_labels = {
+    'invoice': trans('fields.group_invoice', default='Invoice'),
+    'identity': trans('fields.group_identity', default='Your Company (Buyer)'),
+    'contact': trans('fields.group_contact', default='Contact (Seller)'),
+    'totals': trans('fields.group_totals', default='Totals'),
+    'items': trans('fields.group_items', default='Product list')
+    } %}
+    {% set group_icons = {
+    'invoice': '📄',
+    'identity': '🏢',
+    'contact': '👤',
+    'totals': '💰',
+    'items': '📦'
+    } %}
+    {% set mandatory_fields = {
+    'invoice': ['invoice_number', 'issue_date', 'language'],
+    'identity': ['name', 'tax_id'],
+    'contact': ['name', 'tax_id'],
+    'totals': ['net_worth', 'vat', 'gross_worth', 'currency'],
+    'items': ['description', 'quantity', 'net_price', 'discount_rate', 'net_total', 'vat_rate', 'gross_total']
+    } %}
+    {% for group_name in ['invoice','identity','contact','totals','items'] %}
+    {% set group_custom = custom_fields.get(group_name, []) or [] %}
+    {% set group_default = group_custom|selectattr('is_default_field', 'equalto', true)|list %}
+    {% set group_user_custom = group_custom|rejectattr('is_default_field', 'equalto', true)|list %}
+    {% set group_mandatory = mandatory_fields.get(group_name, []) %}
+    <div class="fields-section" data-group="{{ group_name }}">
+      <div class="fields-section-header">
+        <div class="fields-section-title">
+          <span class="fields-section-icon">{{ group_icons.get(group_name, '📋') }}</span>
+          <div>
+            <h3>{{ group_labels.get(group_name, group_name|capitalize) }}</h3>
+            <span class="fields-count">{{ group_mandatory|length }} {{ trans('fields.mandatory', default='mandatory') }}{% if group_default %} · {{ group_default|length }} {{ trans('fields.default', default='default') }}{% endif %}{% if group_user_custom %} · {{ group_user_custom|length }} {{ trans('fields.custom', default='custom') }}{% endif %}</span>
+          </div>
+        </div>
+        {# Identity group does not allow custom fields - only mandatory name/tax_id #}
+        {% if group_name != 'identity' %}
+        <button class="add-field-btn" type="button" data-group="{{ group_name }}"
+          aria-label="{{ trans('fields.add_field', default='Add field') }}" title="{{ trans('fields.add_field', default='Add field') }}">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="10" y1="4" x2="10" y2="16" />
+            <line x1="4" y1="10" x2="16" y2="10" />
+          </svg>
+        </button>
+        {% endif %}
+      </div>
+      <div class="fields-list">
+        <!-- Mandatory Fields -->
+        <div class="fields-category">{{ trans('fields.required_fields', default='Required') }}</div>
+        {% for f in group_mandatory %}
+        <div class="field-item field-mandatory">
+          <div class="field-checkbox">
+            <input type="checkbox" checked disabled id="field-{{ group_name }}-{{ f }}" />
+            <label for="field-{{ group_name }}-{{ f }}">
+              <span class="field-name">{{ trans('fields.' ~ f, default=f.replace('_',' ')|title) }}</span>
+              <span class="field-badge mandatory">{{ trans('fields.mandatory_badge', default='required') }}</span>
+            </label>
+          </div>
+        </div>
+        {% endfor %}
+
+        <!-- Default Fields (if any exist) -->
+        {% if group_default %}
+        <div class="fields-divider"></div>
+        <div class="fields-category">{{ trans('fields.default_fields', default='Default') }}</div>
+        {% for cf in group_default %}
+        {% set is_active = cf.get('is_active', true) %}
+        <div class="field-item field-default {% if not is_active %}field-inactive{% endif %}"
+             data-field-id="{{ cf.get('id') }}"
+             data-field-name="{{ cf.get('field_name') }}"
+             data-is-default="true">
+          <div class="field-checkbox">
+            <input type="checkbox" {% if is_active %}checked{% endif %}
+                   id="field-{{ group_name }}-{{ cf.get('field_name') }}"
+                   data-field-id="{{ cf.get('id') }}" />
+            <label for="field-{{ group_name }}-{{ cf.get('field_name') }}">
+              <span class="field-name">{{ cf.get('field_display_name') or cf.get('field_name').replace('_',' ')|title }}</span>
+              <span class="field-badge default">{{ trans('fields.default_badge', default='default') }}</span>
+            </label>
+          </div>
+          <div class="field-actions">
+            <button class="action-btn action-edit-field" type="button" data-field-id="{{ cf.get('id') }}"
+              title="{{ trans('actions.edit', default='Edit') }}" aria-label="{{ trans('actions.edit', default='Edit') }}">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 20h4.25L20.37 7.88a2.4 2.4 0 0 0-3.39-3.39L4.86 16.61z" />
+                <path d="m14.83 5.17 4 4" />
+                <path d="M4 20v-4.25" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        <!-- Custom User Fields (if any exist) -->
+        {% if group_user_custom %}
+        <div class="fields-divider"></div>
+        <div class="fields-category">{{ trans('fields.custom_fields', default='Custom') }}</div>
+        {% for cf in group_user_custom %}
+        {% set is_active = cf.get('is_active', true) %}
+        <div class="field-item field-custom {% if not is_active %}field-inactive{% endif %}"
+             data-field-id="{{ cf.get('id') }}"
+             data-field-name="{{ cf.get('field_name') }}"
+             data-is-default="false">
+          <div class="field-checkbox">
+            <input type="checkbox" {% if is_active %}checked{% endif %}
+                   id="field-{{ group_name }}-{{ cf.get('field_name') }}"
+                   data-field-id="{{ cf.get('id') }}" />
+            <label for="field-{{ group_name }}-{{ cf.get('field_name') }}">
+              <span class="field-name">{{ cf.get('field_display_name') or cf.get('field_name').replace('_',' ')|title }}</span>
+              <span class="field-badge custom">{{ trans('fields.custom_badge', default='custom') }}</span>
+            </label>
+          </div>
+          <div class="field-actions">
+            <button class="action-btn action-edit-field" type="button" data-field-id="{{ cf.get('id') }}"
+              title="{{ trans('actions.edit', default='Edit') }}" aria-label="{{ trans('actions.edit', default='Edit') }}">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 20h4.25L20.37 7.88a2.4 2.4 0 0 0-3.39-3.39L4.86 16.61z" />
+                <path d="m14.83 5.17 4 4" />
+                <path d="M4 20v-4.25" />
+              </svg>
+            </button>
+            <button class="action-btn action-delete-field" type="button" data-field-id="{{ cf.get('id') }}"
+              title="{{ trans('actions.delete', default='Delete') }}" aria-label="{{ trans('actions.delete', default='Delete') }}">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        <!-- Empty state for groups that allow custom fields but have none -->
+        {% if group_name != 'identity' and not group_default and not group_user_custom %}
+        <div class="fields-divider"></div>
+        <div class="fields-empty">{{ trans('fields.no_extra_fields', default='No additional fields configured. Click + to add.') }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    <div id="campos-feedback" class="campos-feedback" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- Add Field Modal -->
+<div id="add-field-modal" class="modal-overlay" aria-hidden="true" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="add-field-title">
+    <div class="modal-header">
+      <h3 class="modal-title" id="add-field-title">{{ trans('fields.add_field_title', default='Add Field') }}</h3>
+      <button class="btn icon modal-close" type="button" aria-label="{{ trans('common.close', default='Close') }}">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+    <div class="modal-tabs">
+      <button class="modal-tab active" data-tab="defaults" type="button">{{ trans('fields.default_fields_tab', default='Default Fields') }}</button>
+      <button class="modal-tab" data-tab="custom" type="button">{{ trans('fields.create_custom_tab', default='Create Custom') }}</button>
+    </div>
+    <div class="modal-body">
+      <!-- Default Fields Tab -->
+      <div class="modal-tab-content active" data-tab="defaults">
+        <p class="muted">{{ trans('fields.select_defaults_hint', default='Select pre-configured fields to enable for this group.') }}</p>
+        <div id="available-defaults-list" class="defaults-list">
+          <div class="defaults-loading">{{ trans('common.loading', default='Loading...') }}</div>
+        </div>
+        <div class="defaults-actions">
+          <button class="btn ghost" type="button" id="defaults-select-all">{{ trans('fields.select_all', default='Select All') }}</button>
+          <button class="btn ghost" type="button" id="defaults-clear">{{ trans('fields.clear', default='Clear') }}</button>
+        </div>
+      </div>
+      <!-- Create Custom Tab -->
+      <div class="modal-tab-content" data-tab="custom">
+        <form id="create-custom-field-form">
+          <div class="form-group">
+            <label for="custom-field-name">{{ trans('fields.field_name', default='Field Name') }} *</label>
+            <input type="text" id="custom-field-name" name="field_name" required minlength="3" maxlength="50"
+              placeholder="{{ trans('fields.field_name_placeholder', default='e.g., purchase_order_number') }}" />
+            <small class="muted">{{ trans('fields.field_name_hint', default='Will be converted to snake_case') }}</small>
+          </div>
+          <div class="form-group">
+            <label for="custom-field-display-name">{{ trans('fields.display_name', default='Display Name') }}</label>
+            <input type="text" id="custom-field-display-name" name="field_display_name" maxlength="100"
+              placeholder="{{ trans('fields.display_name_placeholder', default='e.g., Purchase Order Number') }}" />
+          </div>
+          <div class="form-group">
+            <label for="custom-field-type">{{ trans('fields.field_type', default='Field Type') }}</label>
+            <select id="custom-field-type" name="field_type">
+              <option value="string">{{ trans('fields.type_string', default='String') }}</option>
+              <option value="number">{{ trans('fields.type_number', default='Number') }}</option>
+              <option value="date">{{ trans('fields.type_date', default='Date') }}</option>
+              <option value="boolean">{{ trans('fields.type_boolean', default='Boolean') }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="custom-field-description">{{ trans('fields.description', default='Description') }} *</label>
+            <textarea id="custom-field-description" name="field_description" required minlength="10" maxlength="200" rows="3"
+              placeholder="{{ trans('fields.description_placeholder', default='Describe what this field represents and where to find it in the invoice...') }}"></textarea>
+            <small class="muted">{{ trans('fields.description_hint', default='This helps the AI extract the field accurately') }}</small>
+          </div>
+          <input type="hidden" id="custom-field-group" name="field_group" value="" />
+        </form>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" id="add-field-cancel">{{ trans('common.cancel', default='Cancel') }}</button>
+      <button class="btn primary" type="button" id="add-field-submit" disabled>{{ trans('fields.add_selected', default='Add Selected Fields') }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Field Modal -->
+<div id="edit-field-modal" class="modal-overlay" aria-hidden="true" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-field-title">
+    <div class="modal-header">
+      <h3 class="modal-title" id="edit-field-title">{{ trans('fields.edit_field_title', default='Edit Field') }}</h3>
+      <button class="btn icon modal-close" type="button" aria-label="{{ trans('common.close', default='Close') }}">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+    <div class="modal-body">
+      <form id="edit-field-form">
+        <div class="form-group">
+          <label>{{ trans('fields.field_name', default='Field Name') }}</label>
+          <div class="field-readonly" id="edit-field-name-display">-</div>
+          <small class="muted">{{ trans('fields.field_name_readonly', default='Field name cannot be changed') }}</small>
+        </div>
+        <div class="form-group">
+          <label for="edit-field-display-name">{{ trans('fields.display_name', default='Display Name') }}</label>
+          <input type="text" id="edit-field-display-name" name="field_display_name" maxlength="100" />
+        </div>
+        <div class="form-group">
+          <label for="edit-field-type">{{ trans('fields.field_type', default='Field Type') }}</label>
+          <select id="edit-field-type" name="field_type">
+            <option value="string">{{ trans('fields.type_string', default='String') }}</option>
+            <option value="number">{{ trans('fields.type_number', default='Number') }}</option>
+            <option value="date">{{ trans('fields.type_date', default='Date') }}</option>
+            <option value="boolean">{{ trans('fields.type_boolean', default='Boolean') }}</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="edit-field-description">{{ trans('fields.description', default='Description') }}</label>
+          <textarea id="edit-field-description" name="field_description" maxlength="200" rows="3"></textarea>
+        </div>
+        <input type="hidden" id="edit-field-id" name="field_id" value="" />
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" id="edit-field-cancel">{{ trans('common.cancel', default='Cancel') }}</button>
+      <button class="btn primary" type="button" id="edit-field-submit">{{ trans('common.save', default='Save Changes') }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Field Confirmation Modal -->
+<div id="delete-field-modal" class="modal-overlay" aria-hidden="true" hidden>
+  <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="delete-field-title">
+    <div class="modal-header">
+      <h3 class="modal-title" id="delete-field-title">{{ trans('fields.delete_field_title', default='Delete Field?') }}</h3>
+      <button class="btn icon modal-close" type="button" aria-label="{{ trans('common.close', default='Close') }}">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p>{{ trans('fields.delete_confirm', default='Are you sure you want to delete the field') }} "<span id="delete-field-name">-</span>"?</p>
+      <p class="muted">{{ trans('fields.delete_warning', default='This field will be permanently deleted and will no longer be extracted. Existing data in invoices will be preserved.') }}</p>
+      <input type="hidden" id="delete-field-id" value="" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" id="delete-field-cancel">{{ trans('common.cancel', default='Cancel') }}</button>
+      <button class="btn danger" type="button" id="delete-field-confirm">{{ trans('common.delete', default='Delete') }}</button>
+    </div>
+  </div>
+</div>
+{% elif active_tab == 'exportar' %}
+<div class="panel export-panel" id="export-panel" data-mailbox="{{ mailbox_id }}">
+  <div class="export-panel__header">
+    <div class="export-panel__title-row">
+      <div class="export-panel__icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+      </div>
+      <div>
+        <h2 class="export-panel__title">{{ trans('export.title', default='Export') }}</h2>
+        <p class="export-panel__subtitle">{{ trans('export.description', default='Download an Excel file with the general fields of the latest processed invoices.') }}</p>
+      </div>
+    </div>
+  </div>
+
+  <form id="export-form" method="get" action="{{ url_for('mailbox.mailbox_exportar_xlsx', mailbox_id=mailbox_id) }}" class="export-form">
+    <!-- Filter Type Selection -->
+    <div class="export-filter-section">
+      <div class="export-filter-label">{{ trans('export.filter_by', default='Filter invoices by') }}</div>
+      <div class="export-filter-tabs" role="tablist">
+        <button type="button" class="export-filter-tab active" role="tab" aria-selected="true" data-filter="limit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6" />
+            <line x1="8" y1="12" x2="21" y2="12" />
+            <line x1="8" y1="18" x2="21" y2="18" />
+            <line x1="3" y1="6" x2="3.01" y2="6" />
+            <line x1="3" y1="12" x2="3.01" y2="12" />
+            <line x1="3" y1="18" x2="3.01" y2="18" />
+          </svg>
+          <span>{{ trans('export.filter_last_n', default='Last N invoices') }}</span>
+        </button>
+        <button type="button" class="export-filter-tab" role="tab" aria-selected="false" data-filter="created">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span>{{ trans('export.filter_created_date', default='Creation date') }}</span>
+        </button>
+        <button type="button" class="export-filter-tab" role="tab" aria-selected="false" data-filter="issue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <path d="M9 16l2 2 4-4" />
+          </svg>
+          <span>{{ trans('export.filter_issue_date', default='Issue date') }}</span>
+        </button>
+      </div>
+      <input type="hidden" name="filter_type" id="export-filter-type" value="limit" />
+    </div>
+
+    <!-- Filter Options Container -->
+    <div class="export-filter-options">
+      <!-- Last N invoices filter -->
+      <div class="export-filter-option active" data-filter="limit">
+        <div class="export-filter-option__content">
+          <div class="export-filter-option__field">
+            <label for="export-limit" class="export-field-label">{{ trans('export.number_of_invoices', default='Number of invoices') }}</label>
+            <div class="export-number-input">
+              <button type="button" class="export-number-btn" data-action="decrement" aria-label="{{ trans('export.decrease', default='Decrease') }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </button>
+              <input type="number" id="export-limit" name="limit" min="1" max="1000" value="{{ export_limit or 50 }}" />
+              <button type="button" class="export-number-btn" data-action="increment" aria-label="{{ trans('export.increase', default='Increase') }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </button>
+            </div>
+            <div class="export-field-hint">{{ trans('export.limit_hint', default='Export the most recent invoices (max 1000)') }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Created date range filter -->
+      <div class="export-filter-option" data-filter="created">
+        <div class="export-filter-option__content">
+          <div class="export-date-range">
+            <div class="export-filter-option__field">
+              <label for="export-created-from" class="export-field-label">{{ trans('export.date_from', default='From') }}</label>
+              <input type="date" id="export-created-from" name="created_from" class="export-date-input" />
+            </div>
+            <div class="export-date-separator">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </div>
+            <div class="export-filter-option__field">
+              <label for="export-created-to" class="export-field-label">{{ trans('export.date_to', default='To') }}</label>
+              <input type="date" id="export-created-to" name="created_to" class="export-date-input" />
+            </div>
+          </div>
+          <div class="export-field-hint">{{ trans('export.created_date_hint', default='Filter by the date when invoices were registered in the system') }}</div>
+        </div>
+      </div>
+
+      <!-- Issue date range filter -->
+      <div class="export-filter-option" data-filter="issue">
+        <div class="export-filter-option__content">
+          <div class="export-date-range">
+            <div class="export-filter-option__field">
+              <label for="export-issue-from" class="export-field-label">{{ trans('export.date_from', default='From') }}</label>
+              <input type="date" id="export-issue-from" name="issue_from" class="export-date-input" />
+            </div>
+            <div class="export-date-separator">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </div>
+            <div class="export-filter-option__field">
+              <label for="export-issue-to" class="export-field-label">{{ trans('export.date_to', default='To') }}</label>
+              <input type="date" id="export-issue-to" name="issue_to" class="export-date-input" />
+            </div>
+          </div>
+          <div class="export-field-hint">{{ trans('export.issue_date_hint', default='Filter by the invoice issue/emission date') }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="export-actions">
+      <button id="btn-export-customize" class="btn export-action-btn" type="button" aria-haspopup="dialog" aria-controls="export-customize-modal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="21" x2="4" y2="14" />
+          <line x1="4" y1="10" x2="4" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12" y2="3" />
+          <line x1="20" y1="21" x2="20" y2="16" />
+          <line x1="20" y1="12" x2="20" y2="3" />
+          <line x1="1" y1="14" x2="7" y2="14" />
+          <line x1="9" y1="8" x2="15" y2="8" />
+          <line x1="17" y1="16" x2="23" y2="16" />
+        </svg>
+        <span>{{ trans('export.customize_columns', default='Customize columns') }}</span>
+      </button>
+      <button class="btn primary export-action-btn export-submit-btn" type="submit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span>{{ trans('export.download_excel', default='Download Excel') }}</span>
+      </button>
+    </div>
+  </form>
+  <div id="export-customize-modal" aria-hidden="true">
+    <div class="export-modal" role="dialog" aria-modal="true" aria-labelledby="export-customize-title">
+      <div class="export-toast" id="export-customize-toast">{{ trans('export.preferences_saved', default='Preferences
+        saved') }}</div>
+      <div class="export-modal__header">
+        <div>
+          <div class="export-modal__title" id="export-customize-title">{{ trans('export.modal_title', default='Customize
+            export columns') }}</div>
+          <div class="export-modal__subtitle">{{ trans('export.modal_subtitle', default='Drag columns to reorder them,
+            rename headers, or move them to the hidden list.') }}</div>
+        </div>
+      </div>
+      <div class="export-modal__body" id="export-modal-body">
+        <div class="export-modal__status" id="export-modal-status" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="export-modal-status-text">{{ trans('export.loading_preview', default='Loading preview…') }}</span>
+        </div>
+        <div class="export-error" id="export-modal-error" hidden>
+          <span id="export-modal-error-text">{{ trans('export.error_loading', default='Could not load preview.')
+            }}</span>
+          <div style="margin-top:8px">
+            <button class="btn" type="button" id="export-modal-retry">{{ trans('export.retry', default='Retry')
+              }}</button>
+          </div>
+        </div>
+        <div class="export-empty" id="export-modal-empty" hidden>
+          {{ trans('export.empty_message', default='No recent invoices to show. Adjust the number of invoices to export
+          and try again.') }}
+          <div style="margin-top:12px">
+            <button class="btn" type="button" id="export-modal-empty-retry">{{ trans('export.retry', default='Retry')
+              }}</button>
+          </div>
+        </div>
+        <div class="export-repeat" id="export-repeat-control">
+          <label class="export-repeat-toggle">
+            <input type="checkbox" id="export-repeat-toggle" checked />
+            <span data-en="Repeat invoice information in all item rows"
+              data-es="Repetir información de factura en todas las filas de artículos">
+              {{ trans('export.repeat_invoice_data', default='Repeat invoice information in all item rows') }}
+            </span>
+          </label>
+        </div>
+        <div class="export-table-wrap" id="export-table-wrap" hidden>
+          <table id="export-columns-table" aria-describedby="export-customize-title">
+            <thead>
+              <tr id="export-columns-group-head"></tr>
+              <tr id="export-columns-head"></tr>
+            </thead>
+            <tbody id="export-columns-body"></tbody>
+          </table>
+        </div>
+        <div class="export-column-ghost" id="export-column-ghost"></div>
+      </div>
+      <div class="export-column-picker" id="export-column-picker" hidden role="menu"
+        aria-label="{{ trans('export.column_picker_label', default='Add removed columns') }}" aria-hidden="true"></div>
+      <div class="export-modal__footer">
+        <div class="export-footer-left">
+          <button class="btn ghost" type="button" id="export-add-columns" aria-haspopup="menu"
+            aria-controls="export-column-picker">{{ trans('export.add_columns', default='Add columns') }}</button>
+          <div class="export-feedback" id="export-modal-feedback"></div>
+        </div>
+        <div class="export-footer-actions">
+          <button class="btn" type="button" id="export-customize-cancel">{{ trans('export.cancel', default='Cancel')
+            }}</button>
+          <button class="btn" type="button" id="export-customize-reset">{{ trans('export.reset_order', default='Reset
+            order') }}</button>
+          <button class="btn primary" type="button" id="export-customize-save" disabled>{{ trans('export.save_changes',
+            default='Save changes') }}</button>
+        </div>
+      </div>
+      <button class="btn icon" type="button" id="export-customize-close"
+        aria-label="{{ trans('export.close', default='Close customization') }}"
+        style="position:absolute;top:16px;right:16px">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+  </div>
+</div>
+{% elif active_tab == 'contactos' %}
+<div id="contactos-root" class="panel"
+  data-fetch-url="{{ url_for('mailbox.mailbox_contactos_list_json', mailbox_id=mailbox_id) }}"
+  data-limit="{{ contacts_limit or 300 }}" data-offset="{{ contacts_offset or 0 }}">
+  <div class="panel-heading">
+    <h2 class="panel-heading__title">{{ trans('contacts.title', default='Contacts') }}</h2>
+    <button id="contacts-add-manual" class="btn icon panel-heading__icon" type="button"
+      aria-label="{{ trans('contacts.create_manual', default='Create manual contact') }}">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+        stroke-linejoin="round">
+        <line x1="10" y1="4" x2="10" y2="16" />
+        <line x1="4" y1="10" x2="16" y2="10" />
+      </svg>
+    </button>
+  </div>
+  <div style="overflow:auto; margin-top:12px">
+    <table id="contacts-table" {% if not records or records|length==0 %}style="display:none" {% endif %}>
+      <thead>
+        <tr>
+          <th>{{ trans('contacts.name', default='Name') }}</th>
+          <th>{{ trans('contacts.tax_id', default='Tax ID') }}</th>
+          <th>{{ trans('contacts.creation_date', default='Creation date') }}</th>
+          <th class="actions-col">{{ trans('actions.actions', default='Actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in records or [] %}
+        <tr class="contact-row" data-contact-id="{{ c.get('id') or '' }}" data-contact-name="{{ c.get('name') or '' }}"
+          data-contact-tax="{{ c.get('tax_id') or '' }}">
+          <td class="contact-name-cell">{{ c.get('name') }}</td>
+          <td>{{ c.get('tax_id') }}</td>
+          {% set created_at_value = c.get('created_at') %}
+          {% if created_at_value %}
+          {% set created_at_str = created_at_value|string %}
+          <td>{{ created_at_str[:10] }}</td>
+          {% else %}
+          <td>-</td>
+          {% endif %}
+          <td class="actions-cell">
+            <div class="actions-stack">
+              <button class="action-btn action-edit" type="button" data-action="edit"
+                data-contact-id="{{ c.get('id') or '' }}" data-contact-name="{{ c.get('name') or '' }}"
+                data-contact-tax="{{ c.get('tax_id') or '' }}" title="{{ trans('actions.edit', default='Edit') }}"
+                aria-label="{{ trans('actions.edit', default='Edit') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 20h4.25L20.37 7.88a2.4 2.4 0 0 0-3.39-3.39L4.86 16.61z" />
+                  <path d="m14.83 5.17 4 4" />
+                  <path d="M4 20v-4.25" />
+                </svg>
+              </button>
+              <button class="action-btn action-archive" type="button" data-action="archive"
+                data-contact-id="{{ c.get('id') or '' }}" data-contact-name="{{ c.get('name') or '' }}"
+                data-contact-tax="{{ c.get('tax_id') or '' }}" title="{{ trans('actions.archive', default='Archive') }}"
+                aria-label="{{ trans('actions.archive', default='Archive') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 7h16v3H4z" />
+                  <path d="M6 10v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8" />
+                  <polyline points="10 14 12 16 14 14" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <path d="M9 4h6l2 3H7z" />
+                </svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="contacts-empty" class="muted" {% if records and records|length> 0 %}style="display:none"{% endif %}>
+    {{ trans('contacts.no_contacts', default='No verified contacts yet.') }}
+  </div>
+  <div class="contacts-foot">
+    <button id="contacts-view-archived" class="btn ghost" type="button">{{ trans('contacts.view_archived',
+      default='Archived contacts') }}</button>
+  </div>
+  <p class="contacts-archived-note">
+    {{ trans('contacts.archived_note', default='Archived contacts are not considered for future invoices and will be
+    deleted after 30 days.') }}
+  </p>
+  <div id="contacts-archived-panel" class="contacts-archived" hidden>
+    <div class="contacts-archived__header">
+      <div>
+        <h3 class="contacts-archived__title">{{ trans('contacts.archived_title', default='Archived contacts') }}</h3>
+        <p class="contacts-archived__subtitle">{{ trans('contacts.archived_subtitle', default='Archived contacts
+          maintain traceability in historical invoices.') }}</p>
+      </div>
+      <button id="contacts-archived-close" class="btn icon" type="button"
+        aria-label="{{ trans('contacts.close_archived_panel', default='Close archived panel') }}">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+    <div class="contacts-archived__body">
+      <table id="contacts-archived-table" hidden>
+        <thead>
+          <tr>
+            <th>{{ trans('contacts.name', default='Name') }}</th>
+            <th>{{ trans('contacts.tax_id', default='Tax ID') }}</th>
+            <th>{{ trans('contacts.archived_date', default='Archived') }}</th>
+            <th class="actions-col">{{ trans('actions.actions', default='Actions') }}</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div id="contacts-archived-empty" class="muted">{{ trans('contacts.no_archived_contacts', default='No archived
+        contacts.') }}</div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Sidepanel: listado de páginas + PDF + Detalles -->
+<div id="sidepanel" class="sidepanel" aria-hidden="true" hidden style="display:none">
+  <button id="drawer-close" class="btn icon close-top-left" type="button"
+    aria-label="{{ trans('common.close', default='Close') }}"><span aria-hidden="true">&times;</span></button>
+  <div class="pages-pane">
+    <div id="pages-list" class="pages-list"></div>
+  </div>
+  <div class="pdf-pane">
+    <iframe id="pdf-frame" title="{{ trans('documents.pdf_title', default='Invoice PDF') }}" loading="lazy"
+      style="width:100%;height:100%;border:0" src="about:blank"></iframe>
+  </div>
+  <div id="drawer" class="drawer" aria-hidden="true"></div>
+</div>
+
+<script src="{{ url_for('static', filename='js/mailbox.js') }}"></script>
+<script src="{{ url_for('mailbox.serve_mailbox_page_js', mailbox_id=mailbox_id) }}" defer></script>
+
+{% endblock %}

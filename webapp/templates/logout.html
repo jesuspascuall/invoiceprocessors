@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="{{ current_lang or 'es' }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ trans('logout.title', default='Signing out…') }}</title>
+    <style>
+      body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,'Helvetica Neue',Arial,'Noto Sans',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;color:#0f172a}
+      .box{padding:24px;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 6px 24px rgba(15,23,42,.06);max-width:520px;text-align:center}
+    </style>
+    <script type="module">
+      import { createSupabaseClient } from '{{ url_for('static', filename='js/supabase-lite.js') }}';
+      const supabase = createSupabaseClient("{{ SUPABASE_URL }}", "{{ SUPABASE_ANON_KEY }}");
+      const COOKIE_NAME = 'sb-access-token';
+      function clearSession(session) {
+        try {
+          window.localStorage.removeItem('supabase.auth.token');
+        } catch (_) {}
+        const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `${COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax${secureFlag}`;
+        if (typeof window.syncSupabaseCookie === 'function') {
+          try { window.syncSupabaseCookie(null); } catch (_) {}
+        }
+      }
+      async function run() {
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch (_) {}
+        try {
+          await supabase.auth.signOut({ scope: 'global' });
+        } catch (_) {}
+        const { data: { session } } = await supabase.auth.getSession();
+        clearSession(session);
+        window.location.replace('{{ url_for('auth.login') }}');
+      }
+      run();
+    </script>
+  </head>
+  <body>
+    <div class="box">
+      {{ trans('logout.message', default='Signing out…') }}
+    </div>
+  </body>
+</html>

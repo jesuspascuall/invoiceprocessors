@@ -1,0 +1,500 @@
+{% extends 'base.html' %}
+{% set menu_active = 'profile' %}
+{% block body %}
+  
+  <div class="subscription-page">
+    <header class="subscription-header">
+      <h1 class="page-title">{{ subscription_strings.title or 'Subscription' }}</h1>
+      {% if subscription_strings.description %}
+        <p class="subscription-description">{{ subscription_strings.description }}</p>
+      {% endif %}
+    </header>
+
+    {% if plans_error %}
+      <div class="alert error" role="alert">
+        {{ subscription_strings.load_plans_error }}
+      </div>
+    {% endif %}
+
+    <div class="subscription-grid">
+      <section class="panel subscription-summary">
+        <p class="summary-label">{{ subscription_strings.current_plan }}</p>
+        <h2 class="page-title" style="font-size:1.4rem;margin:0">{{ current_plan.name }}</h2>
+        <p class="summary-price">{{ current_plan.price_label }}</p>
+        <p class="summary-limit">{{ current_plan.limit_label }}</p>
+      </section>
+      <section class="panel usage-panel">
+        <div class="usage-header">
+          <h3>{{ subscription_strings.current_usage or 'Current usage' }}</h3>
+          {% if usage.period_label %}
+            <span class="usage-period">{{ usage.period_label }}</span>
+          {% endif %}
+        </div>
+        <p class="usage-label">{{ usage.label }}</p>
+        {% if not usage.is_unlimited %}
+          <div class="usage-progress" role="img" aria-label="{{ usage.label }}">
+            <div class="usage-progress__fill usage-progress__fill--{{ usage.status }}"
+                 style="width: {{ usage.bar_percentage or 0 }}%;"></div>
+          </div>
+        {% else %}
+          <div class="usage-unlimited">
+            {{ subscription_strings.unlimited_label or subscription_strings.unlimited or 'Unlimited usage' }}
+          </div>
+        {% endif %}
+        {% if usage.message %}
+          <p class="usage-message usage-message--{{ usage.status }}">{{ usage.message }}</p>
+        {% endif %}
+        {% if usage.period_end_date %}
+          <p style="color:var(--muted);font-size:.9rem;margin:8px 0 0;text-align:right">
+            {{ subscription_strings.period_end_label or 'Current period ends' }}: {{ usage.period_end_date }}
+          </p>
+        {% endif %}
+      </section>
+    </div>
+
+    <section class="panel plans-table" id="{{ plans_anchor_id }}">
+      <div class="plans-header">
+        <div>
+          <h3 style="margin:0">{{ subscription_strings.available_plans }}</h3>
+          {% if scheduled_plan %}
+            <p class="plans-note plans-note--warning">
+              <strong>{{ subscription_strings.scheduled_downgrade_title or 'Scheduled Change' }}:</strong>
+              {{ subscription_strings.scheduled_downgrade_message or 'Your plan will change to' }}
+              <strong>{{ scheduled_plan.name }}</strong>
+              {% if next_billing_date %}
+                {{ subscription_strings.scheduled_downgrade_on or 'on' }}
+                <strong>{{ next_billing_date }}</strong>.
+              {% else %}
+                {{ subscription_strings.scheduled_downgrade_next_cycle or 'during your next billing cycle.' }}
+              {% endif %}
+              {{ subscription_strings.scheduled_downgrade_access or "You'll maintain full access to your current plan until then." }}
+            </p>
+          {% endif %}
+        </div>
+        {% if not stripe_checkout_enabled %}
+          <p class="plans-warning">{{ subscription_strings.stripe_disabled }}</p>
+        {% endif %}
+      </div>
+
+      {% set plan_list = plan_rows or [] %}
+      {% set current_plan_matches = (plan_list | selectattr('is_current') | list) %}
+      {% set initial_current = current_plan_matches[0] if current_plan_matches else none %}
+      {% set selected_plan_row = initial_current if initial_current is not none else (plan_list[0] if plan_list else none) %}
+      {% set has_current_plan = initial_current is not none %}
+      <div class="plans-layout">
+        <div class="table-wrapper" data-plan-table>
+          <table aria-label="{{ subscription_strings.available_plans }}">
+            <thead>
+              <tr>
+                <th scope="col" aria-hidden="true" class="plans-table__cell--center"></th>
+                <th scope="col">{{ subscription_strings.plan }}</th>
+                <th scope="col">{{ subscription_strings.price }}</th>
+                <th scope="col" class="plans-table__cell--center">{{ subscription_strings.invoices_per_month }}</th>
+                <th scope="col" class="plans-table__cell--center">{{ subscription_strings.cost_per_invoice or 'Cost/invoice' }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if plan_rows %}
+                {% for plan in plan_rows %}
+                  {% set is_selected = plan.is_current or (not has_current_plan and loop.first) %}
+                  <tr class="plan-row {% if plan.is_current %}plan-row--current{% endif %} {% if plan.is_scheduled %}plan-row--scheduled{% endif %} {% if is_selected %}plan-row--selected{% endif %}"
+                      data-plan-row
+                      tabindex="0"
+                      data-plan-id="{{ plan.id }}"
+                      data-plan-name="{{ plan.name|e }}"
+                      data-plan-price-label="{{ plan.price_label|e }}"
+                      data-plan-limit-label="{{ plan.limit_label|e }}"
+                      data-plan-cost-label="{{ plan.cost_per_invoice_label|e }}"
+                      data-plan-is-current="{{ 'true' if plan.is_current else 'false' }}"
+                      data-plan-scheduled="{{ 'true' if plan.is_scheduled else 'false' }}"
+                      data-plan-is-custom="{{ 'true' if plan.is_custom else 'false' }}">
+                    <td class="plan-selector plans-table__cell--center" aria-hidden="true">
+                      <span class="plan-selector__dot"></span>
+                    </td>
+                    <td>{{ plan.name }}</td>
+                    <td>{{ plan.price_label }}</td>
+                    <td class="plans-table__cell--center">
+                      {% if plan.limit is not none %}
+                        {{ plan.limit }}
+                      {% else %}
+                        &mdash;
+                      {% endif %}
+                    </td>
+                    <td class="plans-table__cell--center">{{ plan.cost_per_invoice_label }}</td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="5">{{ subscription_strings.load_plans_error }}</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+        <div class="plan-detail {% if selected_plan_row and selected_plan_row.is_current %}plan-detail--current{% elif selected_plan_row and selected_plan_row.is_scheduled %}plan-detail--scheduled{% else %}plan-detail--upgrade{% endif %}"
+             data-plan-detail
+             data-selected-plan-id="{{ selected_plan_row.id if selected_plan_row else '' }}">
+          {% if plan_rows and selected_plan_row %}
+            <p class="plan-detail__status" data-plan-detail-status>
+              {% if selected_plan_row.is_current %}
+                {{ subscription_strings.current or 'Current' }}
+              {% elif selected_plan_row.is_scheduled %}
+                {{ subscription_strings.scheduled_plan_label or 'Scheduled for next cycle' }}
+              {% else %}
+                {{ subscription_strings.selected_plan_label or 'Selected plan' }}
+              {% endif %}
+            </p>
+            <h4 class="plan-detail__name" data-plan-detail-name>{{ selected_plan_row.name }}</h4>
+            <dl class="plan-detail__meta">
+              <div>
+                <dt>{{ subscription_strings.price }}</dt>
+                <dd data-plan-detail-price>{{ selected_plan_row.price_label }}</dd>
+              </div>
+              <div>
+                <dt>{{ subscription_strings.invoices_per_month }}</dt>
+                <dd data-plan-detail-limit>{{ selected_plan_row.limit_label }}</dd>
+              </div>
+              <div>
+                <dt>{{ subscription_strings.cost_per_invoice or 'Cost/invoice' }}</dt>
+                <dd data-plan-detail-cost>{{ selected_plan_row.cost_per_invoice_label }}</dd>
+              </div>
+            </dl>
+            <button type="button"
+                    class="btn primary plan-detail__button"
+                    data-plan-upgrade
+                    data-plan-id="{{ selected_plan_row.id }}"
+                    {% if selected_plan_row.is_current or selected_plan_row.is_scheduled or selected_plan_row.is_custom %}hidden{% endif %}
+                    {% if not stripe_checkout_enabled %}disabled{% endif %}>
+              {{ subscription_strings.change_plan }}
+            </button>
+            <button type="button"
+                    class="btn danger plan-detail__button"
+                    data-cancel-downgrade
+                    {% if not selected_plan_row.is_scheduled %}hidden{% endif %}>
+              {{ subscription_strings.cancel_downgrade or 'Cancel downgrade' }}
+            </button>
+            <div class="plan-detail__contact" data-plan-contact {% if not selected_plan_row.is_custom %}hidden{% endif %}>
+              <p style="margin:0 0 0.5rem;color:var(--muted);font-size:0.9rem">
+                {{ subscription_strings.contact_us_label or 'Contact us:' }}
+              </p>
+              <p style="margin:0 0 0.5rem;font-weight:500">
+                <strong>{{ subscription_strings.contact_email_label or 'Contact email' }}:</strong> invoiceprocessors@gmail.com
+              </p>
+              <p style="margin:0;font-weight:500">
+                <strong>{{ subscription_strings.contact_phone_label or 'Phone number' }}:</strong> +34 744 451 433
+              </p>
+            </div>
+          {% else %}
+            <p class="muted">{{ subscription_strings.load_plans_error }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="plan-change-info" style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:1.5rem">
+        <div style="padding:1rem;background:#f0f9ff;border-radius:8px;border-left:4px solid #0ea5e9">
+          <h4 style="margin:0 0 0.5rem;color:#0369a1;font-size:1rem">
+            ⬆️ {{ subscription_strings.upgrades_title or 'Upgrades (plan superior)' }}
+          </h4>
+          <ul style="margin:0;padding-left:1.25rem;font-size:0.9rem;color:#555;line-height:1.6">
+            <li>{{ subscription_strings.upgrades_immediate or 'Se aplican inmediatamente con prorrateado' }}</li>
+            <li>{{ subscription_strings.upgrades_access or 'El usuario obtiene acceso inmediato al nuevo plan' }}</li>
+            <li>{{ subscription_strings.upgrades_charge or 'Se cobra el monto prorrateado inmediatamente' }}</li>
+          </ul>
+        </div>
+        <div style="padding:1rem;background:#fef3f2;border-radius:8px;border-left:4px solid #ef4444">
+          <h4 style="margin:0 0 0.5rem;color:#dc2626;font-size:1rem">
+            ⬇️ {{ subscription_strings.downgrades_title or 'Downgrades (plan inferior)' }}
+          </h4>
+          <ul style="margin:0;padding-left:1.25rem;font-size:0.9rem;color:#555;line-height:1.6">
+            <li>{{ subscription_strings.downgrades_scheduled or 'Se programan para el final del período actual' }}</li>
+            <li>{{ subscription_strings.downgrades_access or 'El usuario mantiene privilegios del plan actual hasta fin de mes' }}</li>
+            <li>{{ subscription_strings.downgrades_applied or 'El cambio se aplica automáticamente en la próxima facturación' }}</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel usage-history">
+      <h3 style="margin-top:0">{{ subscription_strings.usage_history }}</h3>
+      {% if usage_history %}
+        <ul class="history-list">
+          {% for entry in usage_history %}
+            <li class="history-item {% if entry.is_current %}history-item--current{% endif %}">
+              <span class="history-item__label">{{ entry.period }}</span>
+              <strong>{{ entry.count }}</strong>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">{{ subscription_strings.history_empty }}</p>
+      {% endif %}
+    </section>
+  </div>
+
+  {% if plan_rows %}
+    <script>
+      (() => {
+        const table = document.querySelector('[data-plan-table]');
+        const detail = document.querySelector('[data-plan-detail]');
+        if (!table || !detail) {
+          return;
+        }
+        const rows = Array.from(table.querySelectorAll('[data-plan-row]'));
+        if (!rows.length) {
+          return;
+        }
+        const changeButton = detail.querySelector('[data-plan-upgrade]');
+        const cancelButton = detail.querySelector('[data-cancel-downgrade]');
+        const contactInfo = detail.querySelector('[data-plan-contact]');
+        const statusLabel = detail.querySelector('[data-plan-detail-status]');
+        const nameLabel = detail.querySelector('[data-plan-detail-name]');
+        const priceLabel = detail.querySelector('[data-plan-detail-price]');
+        const limitLabel = detail.querySelector('[data-plan-detail-limit]');
+        const costLabel = detail.querySelector('[data-plan-detail-cost]');
+        const alertsContainer = document.querySelector('.alerts');
+        const strings = {
+          current: {{ (subscription_strings.current or 'Current')|tojson }},
+          selected: {{ (subscription_strings.selected_plan_label or 'Selected plan')|tojson }},
+          scheduled: {{ (subscription_strings.scheduled_plan_label or 'Scheduled for next cycle')|tojson }}
+        };
+        const cancelMessages = {
+          success: {{ (subscription_strings.cancel_downgrade_success or 'Scheduled downgrade cancelled.')|tojson }},
+          error: {{ (subscription_strings.cancel_downgrade_error or 'We could not cancel the scheduled downgrade. Please try again.')|tojson }}
+        };
+        const csrfToken = {{ csrf_token()|tojson }};
+        const cancelEndpoint = '/api/stripe/cancel-scheduled-downgrade';
+        const subscriptionInfoEndpoint = '/api/stripe/subscription-info';
+        const flashStorageKey = 'subscription-flash-message';
+
+        const stripeEnabled = Boolean({{ 'true' if stripe_checkout_enabled else 'false' }});
+
+        let selectedRow = rows.find((row) => row.getAttribute('data-plan-is-current') === 'true');
+        if (!selectedRow) {
+          selectedRow = rows[0];
+        }
+
+        function selectRow(row) {
+          if (!row) {
+            return;
+          }
+          if (selectedRow !== row) {
+            if (selectedRow) {
+              selectedRow.classList.remove('plan-row--selected');
+            }
+            row.classList.add('plan-row--selected');
+            selectedRow = row;
+          }
+          updateDetail(row);
+        }
+
+        function updateDetail(row) {
+          const planId = row.getAttribute('data-plan-id') || '';
+          const isCurrent = row.getAttribute('data-plan-is-current') === 'true';
+          const isScheduled = row.getAttribute('data-plan-scheduled') === 'true';
+          const isCustom = row.getAttribute('data-plan-is-custom') === 'true';
+          detail.setAttribute('data-selected-plan-id', planId);
+          detail.classList.toggle('plan-detail--current', isCurrent);
+          detail.classList.toggle('plan-detail--scheduled', isScheduled);
+          detail.classList.toggle('plan-detail--upgrade', !isCurrent && !isScheduled);
+          if (statusLabel) {
+            statusLabel.textContent = isCurrent ? strings.current : (isScheduled ? strings.scheduled : strings.selected);
+          }
+          if (nameLabel) {
+            nameLabel.textContent = row.getAttribute('data-plan-name') || '';
+          }
+          if (priceLabel) {
+            priceLabel.textContent = row.getAttribute('data-plan-price-label') || '';
+          }
+          if (limitLabel) {
+            limitLabel.textContent = row.getAttribute('data-plan-limit-label') || '';
+          }
+          if (costLabel) {
+            costLabel.textContent = row.getAttribute('data-plan-cost-label') || '';
+          }
+          if (changeButton) {
+            changeButton.hidden = isCurrent || isScheduled || isCustom;
+            changeButton.setAttribute('data-plan-id', planId);
+            changeButton.disabled = !stripeEnabled || isCurrent || isScheduled || isCustom;
+          }
+          if (cancelButton) {
+            cancelButton.hidden = !isScheduled;
+            if (!isScheduled) {
+              cancelButton.disabled = false;
+              cancelButton.removeAttribute('data-loading');
+            }
+          }
+          if (contactInfo) {
+            contactInfo.hidden = !isCustom;
+          }
+        }
+
+        rows.forEach((row) => {
+          row.addEventListener('click', () => selectRow(row));
+          row.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              selectRow(row);
+            }
+          });
+        });
+
+        selectRow(selectedRow);
+
+        function pushAlert(kind, message) {
+          if (!message) {
+            return;
+          }
+          if (!alertsContainer) {
+            window.alert(message);
+            return;
+          }
+          const el = document.createElement('div');
+          el.className = `alert ${kind}`.trim();
+          el.textContent = message;
+          alertsContainer.appendChild(el);
+          setTimeout(() => {
+            if (el.parentNode) {
+              el.parentNode.removeChild(el);
+            }
+          }, 5000);
+        }
+
+        function persistFlash(kind, message) {
+          if (!message) {
+            return;
+          }
+          try {
+            window.sessionStorage.setItem(flashStorageKey, JSON.stringify({ kind, message }));
+          } catch (error) {
+            // Ignore storage issues (private mode, quotas, etc.)
+          }
+        }
+
+        (function restoreFlash() {
+          try {
+            const raw = window.sessionStorage.getItem(flashStorageKey);
+            if (!raw) {
+              return;
+            }
+            window.sessionStorage.removeItem(flashStorageKey);
+            const payload = JSON.parse(raw);
+            const kind = (payload && payload.kind) || 'success';
+            const message = (payload && payload.message) || '';
+            pushAlert(kind, message);
+          } catch (error) {
+            window.sessionStorage.removeItem(flashStorageKey);
+          }
+        })();
+
+        async function confirmCancellationSucceeded() {
+          try {
+            const response = await fetch(subscriptionInfoEndpoint, {
+              method: 'GET',
+              credentials: 'same-origin',
+              headers: {
+                'Accept': 'application/json'
+              }
+            });
+            if (!response.ok) {
+              return false;
+            }
+            const payload = await response.json().catch(() => ({}));
+            if (payload && Object.prototype.hasOwnProperty.call(payload, 'has_scheduled_downgrade')) {
+              return !payload.has_scheduled_downgrade;
+            }
+            return !(payload && payload.scheduled_plan);
+          } catch (error) {
+            console.error('Unable to verify cancellation status', error);
+            return false;
+          }
+        }
+
+        if (cancelButton) {
+          cancelButton.addEventListener('click', async () => {
+            cancelButton.disabled = true;
+            cancelButton.setAttribute('data-loading', 'true');
+            try {
+              const response = await fetch(cancelEndpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRF-Token': csrfToken
+                },
+                body: JSON.stringify({})
+              });
+              const payload = await response.json().catch(() => ({}));
+              if (!response.ok) {
+                throw new Error((payload && payload.error) || 'Request failed');
+              }
+              const successMessage = (payload && payload.message) || cancelMessages.success;
+              persistFlash('success', successMessage);
+              window.location.reload();
+            } catch (error) {
+              const alreadyCancelled = await confirmCancellationSucceeded();
+              if (alreadyCancelled) {
+                persistFlash('success', cancelMessages.success);
+                window.location.reload();
+                return;
+              }
+              pushAlert('error', cancelMessages.error);
+              cancelButton.disabled = false;
+              cancelButton.removeAttribute('data-loading');
+            }
+          });
+        }
+      })();
+    </script>
+  {% endif %}
+
+  {% if stripe_checkout_enabled %}
+    <script>
+      (() => {
+        const buttons = document.querySelectorAll('[data-plan-upgrade]');
+        if (!buttons.length) {
+          return;
+        }
+        const checkoutError = {{ (stripe_strings.checkout_error or subscription_strings.checkout_error or 'Error creating checkout session')|tojson }};
+
+        buttons.forEach((button) => {
+          button.addEventListener('click', async (event) => {
+            event.preventDefault();
+            if (button.disabled) {
+              return;
+            }
+            const planId = button.getAttribute('data-plan-id');
+            if (!planId) {
+              return;
+            }
+            button.disabled = true;
+            button.setAttribute('data-loading', 'true');
+            try {
+              const response = await fetch('/api/stripe/create-checkout-session', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRF-Token': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ plan_id: planId })
+              });
+              if (!response.ok) {
+                throw new Error('Request failed');
+              }
+              const payload = await response.json();
+              if (payload && payload.url) {
+                window.location.href = payload.url;
+                return;
+              }
+              throw new Error('Missing checkout URL');
+            } catch (error) {
+              alert(checkoutError);
+            } finally {
+              button.disabled = false;
+              button.removeAttribute('data-loading');
+            }
+          });
+        });
+      })();
+    </script>
+  {% endif %}
+{% endblock %}

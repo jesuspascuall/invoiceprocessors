@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="{{ current_lang or 'es' }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ trans('auth_callback.title', default=title or 'Connecting…') }}</title>
+    <style>
+      body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,'Helvetica Neue',Arial,'Noto Sans',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;color:#0f172a;background:linear-gradient(135deg,#f8fafc 0%,#e2e8f0 100%)}
+      .box{padding:32px;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1);max-width:440px;width:100%;background:#fff}
+      .box h2{margin:0 0 8px 0;font-size:1.5rem;font-weight:700}
+      .box p{margin:0 0 24px 0;color:#64748b;font-size:0.95rem}
+      .form-group{margin-bottom:20px}
+      .form-label{display:block;margin-bottom:8px;font-size:0.875rem;font-weight:500}
+      .password-field{position:relative}
+      .form-input{width:100%;padding:12px 16px;border:1px solid #cbd5e1;border-radius:8px;font-size:1rem;transition:all 0.2s ease;font-family:inherit;box-sizing:border-box}
+      .password-field .form-input{padding-right:48px}
+      .form-input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,0.1)}
+      .password-eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#64748b;display:flex;align-items:center;justify-content:center;padding:0;width:32px;height:32px;border-radius:50%;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s ease,color .2s ease}
+      .password-eye svg{width:22px;height:22px}
+      .password-field:focus-within .password-eye{opacity:1;pointer-events:auto}
+      .password-eye:hover{color:#0f172a}
+      .password-eye .eye-hidden{display:none}
+      .password-eye.is-visible .eye-hidden{display:block}
+      .password-eye.is-visible .eye-visible{display:none}
+      .password-field input::-ms-reveal,
+      .password-field input::-ms-clear{display:none}
+      .btn{width:100%;padding:12px 24px;border-radius:8px;font-size:1rem;font-weight:500;cursor:pointer;transition:all 0.2s ease;border:none;font-family:inherit}
+      .btn-primary{background:#2563eb;color:#fff}
+      .btn-primary:hover:not(:disabled){background:#1d4ed8;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1)}
+      .btn-primary:disabled{background:#cbd5e1;cursor:not-allowed}
+      .alert{padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:0.875rem;display:none}
+      .alert.show{display:block}
+      .alert.error{background:#fee2e2;color:#dc2626;border:1px solid #fecaca}
+      .alert.success{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+      #msg{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;margin-bottom:16px;min-height:48px}
+      #reset-form{display:none}
+    </style>
+    <script type="module">
+      import { createSupabaseClient } from '{{ url_for('static', filename='js/supabase-lite.js') }}';
+      const supabase = createSupabaseClient("{{ SUPABASE_URL }}", "{{ SUPABASE_ANON_KEY }}");
+      const AUTH_CALLBACK_I18N = {{ (ui_translations.get('auth_callback') or {}) | tojson }};
+      const callbackText = (key, fallback) => (AUTH_CALLBACK_I18N && AUTH_CALLBACK_I18N[key]) || fallback;
+      const COOKIE_NAME = 'sb-access-token';
+      function syncAuthCookie(session) {
+        const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+        if (!session || !session.access_token) {
+          document.cookie = `${COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax${secureFlag}`;
+          return;
+        }
+        const nowSeconds = Math.floor(Date.now() / 1000);
+        let maxAge = Number.isFinite(session.expires_in) ? Number(session.expires_in) : 3600;
+        if (session.expires_at) {
+          const delta = Number(session.expires_at) - nowSeconds;
+          if (Number.isFinite(delta) && delta > 0) {
+            maxAge = delta;
+          }
+        }
+        maxAge = Math.max(60, Math.min(maxAge, 60 * 60 * 24 * 30));
+        document.cookie = `${COOKIE_NAME}=${session.access_token}; path=/; SameSite=Lax; Max-Age=${Math.trunc(maxAge)}${secureFlag}`;
+      }
+      window.syncSupabaseCookie = syncAuthCookie;
+      const syncCookie = syncAuthCookie;
+      const params = new URLSearchParams(window.location.search);
+      const OAUTH_REDIRECT_KEY = 'postOAuthRedirect';
+      let redirectTo = params.get('redirect');
+      try {
+        if ((!redirectTo || redirectTo === 'null') && window.sessionStorage) {
+          redirectTo = window.sessionStorage.getItem(OAUTH_REDIRECT_KEY) || redirectTo;
+        }
+        if (window.sessionStorage) {
+          window.sessionStorage.removeItem(OAUTH_REDIRECT_KEY);
+        }
+      } catch (err) {}
+      redirectTo = redirectTo || '/';
+
+      function cleanUrl(){
+        if(window.history && window.history.replaceState){
+          const clean = new URL(window.location.href);
+          clean.hash = '';
+          const search = new URLSearchParams(clean.search);
+          ['access_token','refresh_token','expires_in','token_type','provider_token','type'].forEach((key) => {
+            if(search.has(key)){
+              search.delete(key);
+            }
+          });
+          clean.search = search.toString();
+          window.history.replaceState({}, document.title, clean.toString());
+        }
+      }
+
+      (async () => {
+        const status = document.getElementById('msg');
+        const resetForm = document.getElementById('reset-form');
+        const resetError = document.getElementById('reset-error');
+        const resetSuccess = document.getElementById('reset-success');
+
+        try {
+          let fragment = window.location.hash;
+          if(!fragment && window.location.search.includes('access_token=')){
+            fragment = window.location.search;
+          }
+
+          // Check if this is a password recovery flow
+          const urlParams = new URLSearchParams(fragment.startsWith('#') ? fragment.substring(1) : fragment);
+          const recoveryType = urlParams.get('type');
+
+          if(recoveryType === 'recovery' || urlParams.get('recovery') === 'true'){
+            // Import session for password reset
+            const { data, error } = await supabase.auth.importSessionFromURL(fragment || '');
+            if(error || !data?.session){
+              status.textContent = callbackText('session_error', "We couldn't obtain the session.");
+              return;
+            }
+            syncCookie(data.session);
+
+            // Show password reset form
+            status.style.display = 'none';
+            resetForm.style.display = 'block';
+
+            // Handle password reset form submission
+            const form = document.getElementById('password-reset-form');
+            form.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              resetError.classList.remove('show');
+              resetSuccess.classList.remove('show');
+
+              const newPassword = document.getElementById('new-password').value;
+              const confirmPassword = document.getElementById('confirm-password').value;
+
+              if(newPassword !== confirmPassword){
+                resetError.textContent = callbackText('password_mismatch', 'Passwords do not match.');
+                resetError.classList.add('show');
+                return;
+              }
+
+              if(newPassword.length < 8){
+                resetError.textContent = callbackText('password_min', 'Password must be at least 8 characters.');
+                resetError.classList.add('show');
+                return;
+              }
+
+              const submitBtn = document.getElementById('submit-btn');
+              submitBtn.disabled = true;
+              submitBtn.textContent = callbackText('updating', 'Updating password...');
+
+              try{
+                const { error } = await supabase.auth.updateUser({ password: newPassword });
+                if(error) throw error;
+
+                resetSuccess.textContent = callbackText('password_updated', 'Password updated successfully! Redirecting...');
+                resetSuccess.classList.add('show');
+
+                setTimeout(() => {
+                  cleanUrl();
+                  window.location.replace(redirectTo);
+                }, 2000);
+              }catch(err){
+                resetError.textContent = (err && err.message) ? err.message : callbackText('update_error', 'Could not update password. Please try again.');
+                resetError.classList.add('show');
+                submitBtn.disabled = false;
+                submitBtn.textContent = callbackText('update_password', 'Update password');
+              }
+            });
+
+            return;
+          }
+
+          // Normal OAuth flow
+          const { data, error } = await supabase.auth.importSessionFromURL(fragment || '');
+          if(error || !data?.session){
+            status.textContent = callbackText('session_error', "We couldn't obtain the session.");
+            return;
+          }
+          syncCookie(data.session);
+          cleanUrl();
+          window.location.replace(redirectTo);
+        } catch (e) {
+          status.textContent = (e && e.message) ? e.message : callbackText('unexpected_error', 'Error processing the sign-in.');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="box">
+      <div id="msg">{{ trans('auth_callback.processing', default='Processing sign-in…') }}</div>
+
+      <div id="reset-form">
+        <h2>{{ trans('auth_callback.reset_title', default='Reset your password') }}</h2>
+        <p>{{ trans('auth_callback.reset_subtitle', default='Enter your new password below.') }}</p>
+
+        <div id="reset-error" class="alert error"></div>
+        <div id="reset-success" class="alert success"></div>
+
+        <form id="password-reset-form">
+          <div class="form-group">
+            <label for="new-password" class="form-label">{{ trans('auth_callback.new_password', default='New password') }}</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="new-password"
+                class="form-input"
+                placeholder="{{ trans('auth_callback.password_placeholder', default='••••••••') }}"
+                required
+                minlength="8"
+                autocomplete="new-password"
+              />
+              <button
+                type="button"
+                class="password-eye"
+                data-password-toggle="new-password"
+                aria-label="{{ trans('auth_callback.show_password', default='Show password') }}"
+              >
+                <svg class="eye-visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5s8.1 2.8 10.5 7.5c-2.4 4.7-6.1 7.5-10.5 7.5S4.9 17.7 2.5 13z"/>
+                  <circle cx="13" cy="13" r="3.2"/>
+                  <circle cx="13" cy="13" r="1" fill="currentColor" stroke="none"/>
+                </svg>
+                <svg class="eye-hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5 1.8 0 3.5.4 5.1 1.2"/>
+                  <path d="M23.5 13c-2.4 4.7-6.1 7.5-10.5 7.5-1.7 0-3.3-.4-4.8-1.1"/>
+                  <path d="M4 4l18 18"/>
+                  <path d="M15.6 10.4a3.2 3.2 0 0 1-4.5 4.5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="confirm-password" class="form-label">{{ trans('auth_callback.confirm_password', default='Confirm new password') }}</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="confirm-password"
+                class="form-input"
+                placeholder="{{ trans('auth_callback.password_placeholder', default='••••••••') }}"
+                required
+                minlength="8"
+                autocomplete="new-password"
+              />
+              <button
+                type="button"
+                class="password-eye"
+                data-password-toggle="confirm-password"
+                aria-label="{{ trans('auth_callback.show_password', default='Show password') }}"
+              >
+                <svg class="eye-visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5s8.1 2.8 10.5 7.5c-2.4 4.7-6.1 7.5-10.5 7.5S4.9 17.7 2.5 13z"/>
+                  <circle cx="13" cy="13" r="3.2"/>
+                  <circle cx="13" cy="13" r="1" fill="currentColor" stroke="none"/>
+                </svg>
+                <svg class="eye-hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5 1.8 0 3.5.4 5.1 1.2"/>
+                  <path d="M23.5 13c-2.4 4.7-6.1 7.5-10.5 7.5-1.7 0-3.3-.4-4.8-1.1"/>
+                  <path d="M4 4l18 18"/>
+                  <path d="M15.6 10.4a3.2 3.2 0 0 1-4.5 4.5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submit-btn">
+            {{ trans('auth_callback.update_password', default='Update password') }}
+          </button>
+        </form>
+      </div>
+    </div>
+    <script>
+    (function () {
+      const buttons = document.querySelectorAll('[data-password-toggle]');
+      buttons.forEach((button) => {
+        const targetId = button.getAttribute('data-password-toggle');
+        if (!targetId) {
+          return;
+        }
+        const input = document.getElementById(targetId);
+        if (!input) {
+          return;
+        }
+        button.addEventListener('click', () => {
+          const showText = "{{ trans('auth_callback.show_password', default='Show password') }}";
+          const hideText = "{{ trans('auth_callback.hide_password', default='Hide password') }}";
+          const nextType = input.type === 'password' ? 'text' : 'password';
+          input.type = nextType;
+          const isVisible = nextType === 'text';
+          button.classList.toggle('is-visible', isVisible);
+          button.setAttribute('aria-label', isVisible ? hideText : showText);
+        });
+      });
+    })();
+    </script>
+  </body>
+</html>

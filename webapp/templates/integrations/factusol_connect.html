@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="content-header">
+    <div class="content-title">
+        <div class="breadcrumb">
+            <a href="{{ url_for('integrations.index', mailbox_id=mailbox.id) }}">
+                {{ trans('menu.integrations', default='Integrations') }}
+            </a>
+            <span>/</span>
+            <a href="{{ url_for('factusol.factusol_index', mailbox_id=mailbox.id) }}">
+                Factusol Cloud
+            </a>
+            <span>/</span>
+            <span>{{ trans('common.connect', default='Conectar') }}</span>
+        </div>
+        <h1>{{ trans('integrations.factusol.connect_title', default='Conectar con Factusol') }}</h1>
+        <p class="text-muted">{{ trans('integrations.factusol.connect_desc', default='Introduce tus credenciales de la API DELSOL') }}</p>
+    </div>
+</div>
+
+<div class="dynamics-container">
+    <div class="dynamics-card">
+        <div class="card-header">
+            <h2>{{ trans('integrations.factusol.credentials', default='Credenciales API') }}</h2>
+        </div>
+
+        <div class="card-body">
+            <form action="{{ url_for('factusol.factusol_connect', mailbox_id=mailbox.id) }}" method="POST" class="credentials-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="form-group">
+                    <label for="codigo_fabricante">
+                        {{ trans('integrations.factusol.codigo_fabricante', default='Codigo de fabricante') }}
+                        <span class="required">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="codigo_fabricante"
+                        name="codigo_fabricante"
+                        required
+                        placeholder="Tu codigo de fabricante DELSOL"
+                        autocomplete="off"
+                    >
+                    <p class="form-help">
+                        {{ trans('integrations.factusol.codigo_help', default='Obtener en sdelsol.com/api/inscripcion') }}
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label for="api_email">
+                        {{ trans('integrations.factusol.api_email', default='Email') }}
+                        <span class="required">*</span>
+                    </label>
+                    <input
+                        type="email"
+                        id="api_email"
+                        name="api_email"
+                        required
+                        placeholder="tu@email.com"
+                        autocomplete="email"
+                    >
+                    <p class="form-help">
+                        {{ trans('integrations.factusol.email_help', default='Email registrado en Software DELSOL') }}
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label for="api_password">
+                        {{ trans('integrations.factusol.api_password', default='Contrasena API') }}
+                        <span class="required">*</span>
+                    </label>
+                    <input
+                        type="password"
+                        id="api_password"
+                        name="api_password"
+                        required
+                        placeholder="Contrasena de acceso API"
+                        autocomplete="current-password"
+                    >
+                    <p class="form-help">
+                        {{ trans('integrations.factusol.password_help', default='Configurar en Factusol: Archivo > Seguridad > Acceso por API') }}
+                    </p>
+                </div>
+
+                <div class="form-actions">
+                    <a href="{{ url_for('factusol.factusol_index', mailbox_id=mailbox.id) }}" class="button secondary">
+                        {{ trans('common.cancel', default='Cancelar') }}
+                    </a>
+                    <button type="submit" class="button primary">
+                        {{ trans('integrations.factusol.validate_connect', default='Validar y conectar') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Help Card -->
+    <div class="dynamics-card">
+        <div class="card-header">
+            <h2>{{ trans('integrations.factusol.how_to_connect', default='Como conectar') }}</h2>
+        </div>
+
+        <div class="card-body">
+            <div class="help-steps">
+                <div class="help-step">
+                    <span class="step-number">1</span>
+                    <div class="step-content">
+                        <h4>{{ trans('integrations.factusol.step1_title', default='Registro en DELSOL') }}</h4>
+                        <p>{{ trans('integrations.factusol.step1_desc', default='Registrate como desarrollador en sdelsol.com/api/inscripcion para obtener tu codigo de fabricante.') }}</p>
+                    </div>
+                </div>
+
+                <div class="help-step">
+                    <span class="step-number">2</span>
+                    <div class="step-content">
+                        <h4>{{ trans('integrations.factusol.step2_title', default='Configurar acceso API en Factusol') }}</h4>
+                        <p>{{ trans('integrations.factusol.step2_desc', default='En Factusol, ve a Archivo > Seguridad > Acceso por API y crea un nuevo acceso con permisos de lectura de proveedores y escritura de facturas.') }}</p>
+                    </div>
+                </div>
+
+                <div class="help-step">
+                    <span class="step-number">3</span>
+                    <div class="step-content">
+                        <h4>{{ trans('integrations.factusol.step3_title', default='Introducir credenciales') }}</h4>
+                        <p>{{ trans('integrations.factusol.step3_desc', default='Introduce tu codigo de fabricante, email y contrasena API en el formulario de arriba.') }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="help-links">
+                <a href="https://www.sdelsol.com/api/" target="_blank" rel="noopener">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                    </svg>
+                    Portal API DELSOL
+                </a>
+                <a href="https://apidoc.sdelsol.com/" target="_blank" rel="noopener">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    Documentacion API
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.credentials-form {
+    max-width: 500px;
+}
+
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+}
+
+.form-group .required {
+    color: #dc3545;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-color, #dee2e6);
+    border-radius: 6px;
+    font-size: 1rem;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: var(--primary-color, #0066cc);
+    box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.15);
+}
+
+.form-help {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--text-muted, #6c757d);
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 2rem;
+}
+
+.help-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.help-step {
+    display: flex;
+    gap: 1rem;
+}
+
+.step-number {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-color, #0066cc);
+    color: white;
+    border-radius: 50%;
+    font-weight: 600;
+}
+
+.step-content h4 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1rem;
+}
+
+.step-content p {
+    margin: 0;
+    color: var(--text-muted, #6c757d);
+}
+
+.help-links {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border-color, #dee2e6);
+}
+
+.help-links a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--primary-color, #0066cc);
+    text-decoration: none;
+}
+
+.help-links a:hover {
+    text-decoration: underline;
+}
+</style>
+{% endblock %}

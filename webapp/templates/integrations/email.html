@@ -1,0 +1,1251 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="email-page">
+    <!-- Breadcrumb Navigation -->
+    <nav class="email-nav" aria-label="Breadcrumb">
+        <a href="{{ url_for('integrations.index', mailbox_id=mailbox.id) }}" class="email-nav__link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 18l-6-6 6-6"/>
+            </svg>
+            {{ trans('menu.integrations', default='Integrations') }}
+        </a>
+    </nav>
+
+    <!-- Hero Section -->
+    <div class="email-hero">
+        <div class="email-hero__icon">
+            <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="96" height="96" rx="20" fill="url(#email-gradient)"/>
+                <path d="M24 32c0-2.2 1.8-4 4-4h40c2.2 0 4 1.8 4 4v32c0 2.2-1.8 4-4 4H28c-2.2 0-4-1.8-4-4V32z" fill="rgba(255,255,255,0.15)"/>
+                <path d="M24 34l24 18 24-18" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M24 64l16-14" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M72 64l-16-14" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="70" cy="30" r="12" fill="#10B981"/>
+                <path d="M65 30l3.5 3.5L75 27" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <defs>
+                    <linearGradient id="email-gradient" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+                        <stop stop-color="#0891B2"/>
+                        <stop offset="1" stop-color="#0E7490"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+        </div>
+        <div class="email-hero__content">
+            <h1 class="email-hero__title">{{ trans('integrations.email_import.title', default='Email Import') }}</h1>
+            <p class="email-hero__subtitle">{{ trans('integrations.email_import.subtitle', default='Automatic Invoice Processing') }}</p>
+        </div>
+    </div>
+
+    <div class="email-description">
+        <p class="email-description__text">
+            {{ trans('integrations.email_import.description', default='Forward invoices directly to your dedicated email address. We automatically extract data from PDF and image attachments, transforming them into structured records in seconds.') }}
+        </p>
+    </div>
+
+    <!-- Info Note -->
+    <div class="email-info-note">
+        <div class="email-info-note__icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="16" x2="12" y2="12"/>
+                <line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+        </div>
+        <p class="email-info-note__text">
+            {{ trans('integrations.email_import.info_note', default='All attachments from emails sent to this address will be automatically processed and displayed in the Import tab for your verification.') }}
+        </p>
+    </div>
+
+    <!-- Configuration Section -->
+    <section class="email-section">
+        <div class="email-section__header">
+            <h2 class="email-section__title">{{ trans('integrations.email.config_title', default='Configuration') }}</h2>
+            <label class="email-switch">
+                <input type="checkbox" id="email-toggle" {% if email_config.enabled %}checked{% endif %}
+                    data-url="{{ url_for('integrations.toggle_email', mailbox_id=mailbox.id) }}">
+                <span class="email-switch__slider"></span>
+            </label>
+        </div>
+
+        <div class="email-address-card">
+            <div class="email-address-card__header">
+                <div class="email-address-card__icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                        <polyline points="22,6 12,13 2,6"/>
+                    </svg>
+                </div>
+                <span class="email-address-card__label">{{ trans('integrations.email.address_label', default='Your Inbound Email Address') }}</span>
+            </div>
+
+            <div class="email-address-card__body">
+                <div class="email-address-input-group" id="email-display-group">
+                    <input type="text" id="email-address" value="{{ email_config.email_address }}" readonly class="email-address-input email-address-input--desktop">
+                    <div class="email-address-display" id="email-address-display">{{ email_config.email_address }}</div>
+                    <div class="email-address-actions">
+                        <button id="btn-edit-email" class="email-btn email-btn--icon" title="{{ trans('common.edit', default='Edit') }}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                            </svg>
+                        </button>
+                        <button id="btn-copy-email" class="email-btn email-btn--primary" data-clipboard-target="#email-address" title="{{ trans('common.copy', default='Copy') }}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                            </svg>
+                            <span class="email-btn__text">{{ trans('common.copy', default='Copy') }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Edit Form (Hidden by default) -->
+                <div id="email-edit-form" class="email-edit-form" style="display: none;"
+                    data-update-url="{{ url_for('integrations.update_email_address', mailbox_id=mailbox.id) }}">
+                    <div class="email-edit-input-group">
+                        <input type="text" id="email-prefix-input" placeholder="prefix" class="email-prefix-input">
+                        <span class="email-domain-suffix">@{{ email_config.email_address.split('@')[1] }}</span>
+                    </div>
+                    <div class="email-edit-actions">
+                        <button id="btn-save-email" class="email-btn email-btn--primary">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                            {{ trans('common.save', default='Save') }}
+                        </button>
+                        <button id="btn-cancel-edit" class="email-btn email-btn--ghost">{{ trans('common.cancel', default='Cancel') }}</button>
+                    </div>
+                    <p id="edit-error" class="email-error-text" style="display: none;"></p>
+                </div>
+
+                <p class="email-help-text">
+                    {{ trans('integrations.email.address_help', default='Send invoices to this address. They will be automatically processed.') }}
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Statistics Section -->
+    <section class="email-stats">
+        <div class="email-stat">
+            <div class="email-stat__icon email-stat__icon--received">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                    <polyline points="22,6 12,13 2,6"/>
+                </svg>
+            </div>
+            <span class="email-stat__value">{{ email_config.total_emails_received }}</span>
+            <span class="email-stat__label">{{ trans('integrations.email.stat_received', default='Received') }}</span>
+        </div>
+        <div class="email-stat">
+            <div class="email-stat__icon email-stat__icon--processed">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+            </div>
+            <span class="email-stat__value">{{ email_config.total_emails_processed }}</span>
+            <span class="email-stat__label">{{ trans('integrations.email.stat_processed', default='Processed') }}</span>
+        </div>
+        <div class="email-stat">
+            <div class="email-stat__icon email-stat__icon--failed">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+            </div>
+            <span class="email-stat__value">{{ email_config.total_emails_failed }}</span>
+            <span class="email-stat__label">{{ trans('integrations.email.stat_failed', default='Failed') }}</span>
+        </div>
+    </section>
+
+    <!-- History Section -->
+    <section class="email-section">
+        <div class="email-section__header">
+            <h2 class="email-section__title">{{ trans('integrations.email.history_title', default='Recent Activity') }}</h2>
+            <button class="email-btn email-btn--ghost" onclick="window.location.reload()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                    <path d="M16 16h5v5"/>
+                </svg>
+                {{ trans('common.refresh', default='Refresh') }}
+            </button>
+        </div>
+
+        {% if history.data %}
+        <div class="email-history">
+            {% for item in history.data %}
+            <div class="email-history__item">
+                <div class="email-history__main">
+                    <div class="email-history__meta">
+                        <span class="email-history__date">{{ item.email_received_at[:16].replace('T', ' ') }}</span>
+                        <span class="email-badge email-badge--{{ item.status }}">
+                            {{ trans('integrations.status.' ~ item.status, default=item.status|title) }}
+                        </span>
+                    </div>
+                    <div class="email-history__from">{{ item.email_from }}</div>
+                    <div class="email-history__subject">{{ item.email_subject }}</div>
+                </div>
+                <div class="email-history__invoices">
+                    {% if item.invoices_created > 0 %}
+                    <div class="email-invoice-dropdown">
+                        <button class="email-invoice-trigger" onclick="toggleInvoiceDropdown(event, '{{ item.id }}')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                            <span>{{ item.invoices_created }}</span>
+                            <svg class="email-invoice-trigger__chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </button>
+                        <div class="email-invoice-menu" id="dropdown-{{ item.id }}" style="display: none;">
+                            {% if item.invoices %}
+                                {% for invoice in item.invoices %}
+                                <div class="email-invoice-item" data-invoice-id="{{ invoice.id }}">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline points="14 2 14 8 20 8"/>
+                                        <line x1="16" y1="13" x2="8" y2="13"/>
+                                        <line x1="16" y1="17" x2="8" y2="17"/>
+                                    </svg>
+                                    <span>{{ invoice.doc_name or invoice.invoice_number }}</span>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <span class="email-invoice-item email-invoice-item--muted">{{ trans('common.no_details', default='No details available') }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <span class="email-history__no-invoices">—</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="email-empty">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                <polyline points="22,6 12,13 2,6"/>
+            </svg>
+            <p>{{ trans('integrations.email.no_history', default='No emails received yet. Forward an invoice to get started.') }}</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap');
+
+.email-page {
+    --email-primary: #0891B2;
+    --email-primary-dark: #0E7490;
+    --email-primary-light: #22D3EE;
+    --email-success: #10B981;
+    --email-success-light: #D1FAE5;
+    --email-danger: #EF4444;
+    --email-danger-light: #FEE2E2;
+    --email-warning: #F59E0B;
+    --email-warning-light: #FEF3C7;
+    --email-gray-50: #F8FAFC;
+    --email-gray-100: #F1F5F9;
+    --email-gray-200: #E2E8F0;
+    --email-gray-300: #CBD5E1;
+    --email-gray-400: #94A3B8;
+    --email-gray-500: #64748B;
+    --email-gray-600: #475569;
+    --email-gray-700: #334155;
+    --email-gray-800: #1E293B;
+    --email-gray-900: #0F172A;
+    --email-radius: 8px;
+    --email-radius-lg: 12px;
+    --email-radius-xl: 16px;
+    --email-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --email-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --email-shadow-lg: 0 4px 12px -2px rgba(0, 0, 0, 0.08), 0 2px 6px -2px rgba(0, 0, 0, 0.04);
+    --email-transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 32px 48px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0 auto;
+    animation: email-fadeIn 0.4s ease-out;
+}
+
+@keyframes email-fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Navigation */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-nav {
+    margin-bottom: 32px;
+}
+
+.email-nav__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--email-gray-500);
+    text-decoration: none;
+    transition: color var(--email-transition);
+}
+
+.email-nav__link:hover {
+    color: var(--email-primary);
+}
+
+.email-nav__link svg {
+    transition: transform var(--email-transition);
+}
+
+.email-nav__link:hover svg {
+    transform: translateX(-2px);
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Hero Section */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-hero {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.email-hero__icon {
+    width: 88px;
+    height: 88px;
+    margin: 0 auto 24px;
+    animation: email-iconFloat 3s ease-in-out infinite;
+}
+
+@keyframes email-iconFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+
+.email-hero__icon svg {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--email-radius-xl);
+    box-shadow: var(--email-shadow-lg), 0 0 0 1px rgba(8, 145, 178, 0.1);
+}
+
+.email-hero__title {
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: var(--email-gray-900);
+    margin: 0 0 6px;
+    letter-spacing: -0.02em;
+}
+
+.email-hero__subtitle {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--email-primary);
+    margin: 0;
+}
+
+.email-description {
+    max-width: 720px;
+    margin: 0 auto 40px;
+    text-align: center;
+}
+
+.email-description__text {
+    font-size: 1rem;
+    line-height: 1.7;
+    color: var(--email-gray-600);
+    margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Info Note */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-info-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 22px;
+    margin-bottom: 32px;
+    background: linear-gradient(135deg, rgba(8, 145, 178, 0.06) 0%, rgba(14, 116, 144, 0.03) 100%);
+    border: 1px solid rgba(8, 145, 178, 0.15);
+    border-left: 3px solid var(--email-primary);
+    border-radius: var(--email-radius);
+}
+
+.email-info-note__icon {
+    flex-shrink: 0;
+    color: var(--email-primary);
+    margin-top: 1px;
+}
+
+.email-info-note__text {
+    font-size: 0.9375rem;
+    color: var(--email-gray-700);
+    margin: 0;
+    line-height: 1.6;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Sections */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-section {
+    background: white;
+    border: 1px solid var(--email-gray-200);
+    border-radius: var(--email-radius-lg);
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.email-section__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.email-section__title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--email-gray-900);
+    margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Switch */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-switch {
+    position: relative;
+    width: 48px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.email-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.email-switch__slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--email-gray-300);
+    border-radius: 26px;
+    transition: background var(--email-transition);
+}
+
+.email-switch__slider::before {
+    position: absolute;
+    content: "";
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    bottom: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: transform var(--email-transition);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.email-switch input:checked + .email-switch__slider {
+    background: var(--email-success);
+}
+
+.email-switch input:checked + .email-switch__slider::before {
+    transform: translateX(22px);
+}
+
+.email-switch input:focus-visible + .email-switch__slider {
+    outline: 2px solid var(--email-primary);
+    outline-offset: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Email Address Card */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-address-card {
+    background: var(--email-gray-50);
+    border: 1px solid var(--email-gray-200);
+    border-radius: var(--email-radius);
+    overflow: hidden;
+}
+
+.email-address-card__header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    background: linear-gradient(135deg, var(--email-primary) 0%, var(--email-primary-dark) 100%);
+    color: white;
+}
+
+.email-address-card__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.9;
+}
+
+.email-address-card__label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+.email-address-card__body {
+    padding: 20px;
+    overflow: hidden;
+}
+
+.email-address-input-group {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.email-address-input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 16px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.9375rem;
+    color: var(--email-gray-800);
+    background: white;
+    border: 1px solid var(--email-gray-300);
+    border-radius: var(--email-radius);
+    transition: all var(--email-transition);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.email-address-display {
+    display: none;
+    flex: 1;
+    min-width: 0;
+    padding: 12px 16px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.9375rem;
+    color: var(--email-gray-800);
+    background: white;
+    border: 1px solid var(--email-gray-300);
+    border-radius: var(--email-radius);
+    word-break: break-all;
+    line-height: 1.5;
+}
+
+.email-address-input:focus {
+    outline: none;
+    border-color: var(--email-primary);
+    box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.1);
+}
+
+.email-address-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.email-help-text {
+    font-size: 0.8125rem;
+    color: var(--email-gray-500);
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* Edit Form */
+.email-edit-form {
+    margin-bottom: 12px;
+}
+
+.email-edit-input-group {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.email-prefix-input {
+    flex: 1;
+    max-width: 200px;
+    padding: 12px 16px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.9375rem;
+    color: var(--email-gray-800);
+    background: white;
+    border: 1px solid var(--email-gray-300);
+    border-radius: var(--email-radius) 0 0 var(--email-radius);
+    border-right: none;
+}
+
+.email-prefix-input:focus {
+    outline: none;
+    border-color: var(--email-primary);
+    box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.1);
+    position: relative;
+    z-index: 1;
+}
+
+.email-domain-suffix {
+    padding: 12px 16px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.9375rem;
+    color: var(--email-gray-500);
+    background: var(--email-gray-100);
+    border: 1px solid var(--email-gray-300);
+    border-radius: 0 var(--email-radius) var(--email-radius) 0;
+}
+
+.email-edit-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.email-error-text {
+    color: var(--email-danger);
+    font-size: 0.8125rem;
+    margin: 8px 0 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Buttons */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 16px;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border-radius: var(--email-radius);
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all var(--email-transition);
+}
+
+.email-btn--primary {
+    background: linear-gradient(135deg, var(--email-primary) 0%, var(--email-primary-dark) 100%);
+    color: white;
+    box-shadow: 0 1px 2px rgba(8, 145, 178, 0.2);
+}
+
+.email-btn--primary:hover {
+    background: linear-gradient(135deg, var(--email-primary-light) 0%, var(--email-primary) 100%);
+    box-shadow: 0 2px 4px rgba(8, 145, 178, 0.3);
+    transform: translateY(-1px);
+}
+
+.email-btn--ghost {
+    background: transparent;
+    color: var(--email-gray-600);
+    border: 1px solid var(--email-gray-300);
+}
+
+.email-btn--ghost:hover {
+    background: var(--email-gray-50);
+    border-color: var(--email-gray-400);
+}
+
+.email-btn--icon {
+    padding: 10px;
+    background: white;
+    color: var(--email-gray-600);
+    border: 1px solid var(--email-gray-300);
+}
+
+.email-btn--icon:hover {
+    background: var(--email-gray-50);
+    color: var(--email-primary);
+    border-color: var(--email-primary);
+}
+
+.email-btn__text {
+    display: inline;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Statistics */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.email-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+    background: white;
+    border: 1px solid var(--email-gray-200);
+    border-radius: var(--email-radius-lg);
+    text-align: center;
+    transition: all var(--email-transition);
+}
+
+.email-stat:hover {
+    border-color: var(--email-primary);
+    box-shadow: var(--email-shadow);
+}
+
+.email-stat__icon {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    margin-bottom: 12px;
+}
+
+.email-stat__icon--received {
+    background: rgba(8, 145, 178, 0.1);
+    color: var(--email-primary);
+}
+
+.email-stat__icon--processed {
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--email-success);
+}
+
+.email-stat__icon--failed {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--email-danger);
+}
+
+.email-stat__value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--email-gray-900);
+    line-height: 1;
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.email-stat__label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--email-gray-500);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* History */
+/* ═══════════════════════════════════════════════════════════════ */
+.email-history {
+    display: flex;
+    flex-direction: column;
+}
+
+.email-history__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--email-gray-100);
+}
+
+.email-history__item:last-child {
+    border-bottom: none;
+}
+
+.email-history__main {
+    flex: 1;
+    min-width: 0;
+}
+
+.email-history__meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.email-history__date {
+    font-size: 0.75rem;
+    color: var(--email-gray-400);
+    font-variant-numeric: tabular-nums;
+}
+
+.email-history__from {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--email-gray-800);
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.email-history__subject {
+    font-size: 0.8125rem;
+    color: var(--email-gray-500);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.email-history__invoices {
+    flex-shrink: 0;
+}
+
+.email-history__no-invoices {
+    color: var(--email-gray-300);
+    font-size: 0.875rem;
+}
+
+/* Badges */
+.email-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.email-badge--pending {
+    background: rgba(8, 145, 178, 0.1);
+    color: var(--email-primary);
+}
+
+.email-badge--processing {
+    background: var(--email-warning-light);
+    color: #B45309;
+}
+
+.email-badge--completed {
+    background: var(--email-success-light);
+    color: #059669;
+}
+
+.email-badge--failed {
+    background: var(--email-danger-light);
+    color: #DC2626;
+}
+
+/* Invoice Dropdown */
+.email-invoice-dropdown {
+    position: relative;
+}
+
+.email-invoice-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--email-gray-100);
+    border: 1px solid var(--email-gray-200);
+    border-radius: var(--email-radius);
+    color: var(--email-gray-700);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--email-transition);
+}
+
+.email-invoice-trigger:hover {
+    background: var(--email-gray-200);
+    border-color: var(--email-gray-300);
+}
+
+.email-invoice-trigger__chevron {
+    transition: transform var(--email-transition);
+}
+
+.email-invoice-trigger.open .email-invoice-trigger__chevron {
+    transform: rotate(180deg);
+}
+
+.email-invoice-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 260px;
+    max-width: 360px;
+    background: white;
+    border: 1px solid var(--email-gray-200);
+    border-radius: var(--email-radius);
+    box-shadow: var(--email-shadow-lg);
+    z-index: 100;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.email-invoice-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+    color: var(--email-gray-700);
+    font-size: 0.8125rem;
+    border-bottom: 1px solid var(--email-gray-100);
+    cursor: pointer;
+    transition: background var(--email-transition);
+}
+
+.email-invoice-item:last-child {
+    border-bottom: none;
+}
+
+.email-invoice-item:hover {
+    background: var(--email-gray-50);
+}
+
+.email-invoice-item svg {
+    flex-shrink: 0;
+    color: var(--email-gray-400);
+    margin-top: 1px;
+}
+
+.email-invoice-item span {
+    word-break: break-word;
+    line-height: 1.4;
+}
+
+.email-invoice-item--muted {
+    color: var(--email-gray-400);
+    font-style: italic;
+    cursor: default;
+}
+
+.email-invoice-item--muted:hover {
+    background: transparent;
+}
+
+/* Empty State */
+.email-empty {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--email-gray-400);
+}
+
+.email-empty svg {
+    margin-bottom: 16px;
+    opacity: 0.4;
+}
+
+.email-empty p {
+    margin: 0;
+    font-size: 0.9375rem;
+    max-width: 280px;
+    margin: 0 auto;
+    line-height: 1.5;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Responsive */
+/* ═══════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+    .email-page {
+        padding: 24px 24px;
+    }
+
+    .email-description {
+        max-width: 100%;
+    }
+
+    .email-address-input-group {
+        gap: 10px;
+    }
+
+    .email-address-input {
+        font-size: 0.875rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .email-page {
+        padding: 20px 20px;
+    }
+
+    .email-hero__title {
+        font-size: 1.5rem;
+    }
+
+    .email-description {
+        margin-bottom: 28px;
+    }
+
+    .email-description__text {
+        font-size: 0.9375rem;
+    }
+
+    .email-info-note {
+        padding: 14px 16px;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .email-info-note__text {
+        font-size: 0.875rem;
+    }
+
+    .email-stats {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .email-stat {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 16px 20px;
+    }
+
+    .email-stat__icon {
+        margin-bottom: 0;
+        margin-right: 12px;
+        width: 40px;
+        height: 40px;
+    }
+
+    .email-stat__value {
+        font-size: 1.5rem;
+        margin-bottom: 0;
+        order: 2;
+    }
+
+    .email-stat__label {
+        order: 1;
+        flex: 1;
+    }
+
+    .email-section__header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .email-address-input-group {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .email-address-input {
+        display: none;
+    }
+
+    .email-address-display {
+        display: block;
+        font-size: 0.75rem;
+        padding: 10px 12px;
+        width: 100%;
+    }
+
+    .email-address-actions {
+        justify-content: flex-end;
+    }
+
+    .email-btn__text {
+        display: none;
+    }
+
+    .email-edit-input-group {
+        flex-direction: column;
+    }
+
+    .email-prefix-input {
+        max-width: none;
+        border-radius: var(--email-radius);
+        border-right: 1px solid var(--email-gray-300);
+        font-size: 0.8125rem;
+    }
+
+    .email-domain-suffix {
+        border-radius: var(--email-radius);
+        font-size: 0.8125rem;
+        word-break: break-all;
+    }
+
+    .email-history__item {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .email-history__from,
+    .email-history__subject {
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .email-history__invoices {
+        align-self: flex-start;
+    }
+
+    .email-invoice-menu {
+        right: auto;
+        left: 0;
+        min-width: 240px;
+        max-width: calc(100vw - 64px);
+    }
+}
+
+@media (max-width: 480px) {
+    .email-page {
+        padding: 16px 16px;
+    }
+
+    .email-hero__icon {
+        width: 72px;
+        height: 72px;
+    }
+
+    .email-hero__title {
+        font-size: 1.25rem;
+    }
+
+    .email-hero__subtitle {
+        font-size: 0.875rem;
+    }
+
+    .email-description__text {
+        font-size: 0.875rem;
+    }
+
+    .email-section {
+        padding: 16px;
+    }
+
+    .email-section__title {
+        font-size: 0.9375rem;
+    }
+
+    .email-address-card__header {
+        padding: 12px 14px;
+    }
+
+    .email-address-card__label {
+        font-size: 0.75rem;
+    }
+
+    .email-address-card__body {
+        padding: 14px;
+    }
+
+    .email-address-display {
+        font-size: 0.6875rem;
+        padding: 10px;
+    }
+
+    .email-prefix-input,
+    .email-domain-suffix {
+        font-size: 0.6875rem;
+        padding: 10px;
+    }
+
+    .email-help-text {
+        font-size: 0.75rem;
+    }
+
+    .email-btn {
+        padding: 8px 12px;
+        font-size: 0.75rem;
+    }
+
+    .email-btn--icon {
+        padding: 8px;
+    }
+
+    .email-history__date {
+        font-size: 0.6875rem;
+    }
+
+    .email-history__from {
+        font-size: 0.8125rem;
+    }
+
+    .email-history__subject {
+        font-size: 0.75rem;
+    }
+
+    .email-badge {
+        font-size: 0.625rem;
+        padding: 2px 6px;
+    }
+
+    .email-invoice-trigger {
+        padding: 5px 8px;
+        font-size: 0.75rem;
+    }
+
+    .email-invoice-menu {
+        min-width: 200px;
+    }
+
+    .email-invoice-item {
+        padding: 10px 12px;
+        font-size: 0.75rem;
+    }
+}
+</style>
+
+<!-- JavaScript -->
+<script>
+document.addEventListener('click', function(event) {
+    const isDropdownTrigger = event.target.closest('.email-invoice-trigger');
+    if (!isDropdownTrigger) {
+        document.querySelectorAll('.email-invoice-menu').forEach(function(menu) {
+            menu.style.display = 'none';
+        });
+        document.querySelectorAll('.email-invoice-trigger').forEach(function(trigger) {
+            trigger.classList.remove('open');
+        });
+    }
+});
+
+function toggleInvoiceDropdown(event, itemId) {
+    event.stopPropagation();
+    const dropdown = document.getElementById('dropdown-' + itemId);
+    const trigger = event.currentTarget;
+
+    document.querySelectorAll('.email-invoice-menu').forEach(function(menu) {
+        if (menu.id !== 'dropdown-' + itemId) {
+            menu.style.display = 'none';
+        }
+    });
+    document.querySelectorAll('.email-invoice-trigger').forEach(function(t) {
+        if (t !== trigger) {
+            t.classList.remove('open');
+        }
+    });
+
+    if (dropdown.style.display === 'none' || !dropdown.style.display) {
+        dropdown.style.display = 'block';
+        trigger.classList.add('open');
+    } else {
+        dropdown.style.display = 'none';
+        trigger.classList.remove('open');
+    }
+}
+</script>
+
+<!-- Load integration JS -->
+<script src="{{ url_for('static', filename='js/integrations.js', v=2) }}"></script>
+{% endblock %}

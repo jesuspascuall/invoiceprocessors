@@ -1,0 +1,1189 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="factusol-page">
+    <!-- Breadcrumb Navigation -->
+    <nav class="factusol-nav" aria-label="Breadcrumb">
+        <a href="{{ url_for('integrations.index', mailbox_id=mailbox.id) }}" class="factusol-nav__link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 18l-6-6 6-6"/>
+            </svg>
+            {{ trans('menu.integrations', default='Integraciones') }}
+        </a>
+    </nav>
+
+    {% if not status.connected %}
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- ONBOARDING STATE - Not Connected -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="factusol-onboarding">
+        <div class="factusol-hero">
+            <!-- Factusol Logo -->
+            <div class="factusol-hero__logo">
+                <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="96" height="96" rx="16" fill="#1a4f8b"/>
+                    <path d="M24 28h48v6H32v12h36v6H32v16h-8V28z" fill="#ffc107"/>
+                    <circle cx="68" cy="62" r="10" fill="#ffc107" fill-opacity="0.3"/>
+                    <circle cx="68" cy="62" r="6" fill="#ffc107"/>
+                </svg>
+            </div>
+
+            <div class="factusol-hero__content">
+                <h1 class="factusol-hero__title">Factusol Cloud</h1>
+                <p class="factusol-hero__subtitle">{{ trans('integrations.factusol.erp_subtitle', default='ERP de Gestión Empresarial') }}</p>
+            </div>
+        </div>
+
+        <div class="factusol-description">
+            <p class="factusol-description__text">
+                {{ trans('integrations.factusol.full_description', default='Conecta tu cuenta de Factusol Cloud para mantener tu base de datos de proveedores sincronizada automáticamente y exportar facturas verificadas directamente a tu ERP.') }}
+            </p>
+        </div>
+
+        <!-- Feature Cards -->
+        <div class="factusol-features">
+            <div class="factusol-feature">
+                <div class="factusol-feature__icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                </div>
+                <div class="factusol-feature__content">
+                    <h3 class="factusol-feature__title">{{ trans('integrations.factusol.feature_sync_title', default='Sincronización de Contactos') }}</h3>
+                    <p class="factusol-feature__text">{{ trans('integrations.factusol.feature_sync_desc', default='Importa automáticamente los proveedores de Factusol Cloud como contactos. Sincronización diaria automática a las 2:30 AM.') }}</p>
+                </div>
+            </div>
+
+            <div class="factusol-feature">
+                <div class="factusol-feature__icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                </div>
+                <div class="factusol-feature__content">
+                    <h3 class="factusol-feature__title">{{ trans('integrations.factusol.feature_auto_title', default='Actualizaciones Automáticas') }}</h3>
+                    <p class="factusol-feature__text">{{ trans('integrations.factusol.feature_auto_desc', default='Cuando añades nuevos proveedores en Factusol, tu base de datos local se actualiza automáticamente.') }}</p>
+                </div>
+            </div>
+
+            <div class="factusol-feature">
+                <div class="factusol-feature__icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <path d="M12 18v-6"/>
+                        <path d="M9 15l3 3 3-3"/>
+                    </svg>
+                </div>
+                <div class="factusol-feature__content">
+                    <h3 class="factusol-feature__title">{{ trans('integrations.factusol.feature_export_title', default='Exportación de Facturas') }}</h3>
+                    <p class="factusol-feature__text">{{ trans('integrations.factusol.feature_export_desc', default='Exporta facturas verificadas directamente a Factusol como Facturas Recibidas.') }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Connect Button -->
+        <div class="factusol-connect">
+            {% if status.has_credentials %}
+            <p class="factusol-connect__prompt">
+                {{ trans('integrations.factusol.select_empresa_prompt', default='Selecciona una empresa para completar la configuración.') }}
+            </p>
+            <a href="{{ url_for('factusol.factusol_select_empresa', mailbox_id=mailbox.id) }}" class="factusol-connect__button">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                    <path d="M3 9h18"/>
+                    <path d="M9 21V9"/>
+                </svg>
+                <span>{{ trans('integrations.factusol.select_empresa', default='Seleccionar empresa') }}</span>
+            </a>
+            {% else %}
+            <a href="{{ url_for('factusol.factusol_connect', mailbox_id=mailbox.id) }}" class="factusol-connect__button">
+                <svg class="factusol-connect__logo" width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <rect width="24" height="24" rx="4" fill="#1a4f8b"/>
+                    <path d="M6 7h12v1.5H8v3h9v1.5H8v4H6V7z" fill="#ffc107"/>
+                </svg>
+                <span>{{ trans('integrations.factusol.connect_button', default='Conectar con Factusol') }}</span>
+            </a>
+            <p class="factusol-connect__hint">{{ trans('integrations.factusol.connect_hint', default='Se te pedirán tus credenciales de Factusol Cloud') }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% else %}
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- CONNECTED STATE -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="factusol-connected">
+        <!-- Connection Header -->
+        <header class="factusol-header">
+            <div class="factusol-header__info">
+                <div class="factusol-header__logo">
+                    <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="96" height="96" rx="16" fill="#1a4f8b"/>
+                        <path d="M24 28h48v6H32v12h36v6H32v16h-8V28z" fill="#ffc107"/>
+                        <circle cx="68" cy="62" r="6" fill="#ffc107"/>
+                    </svg>
+                </div>
+                <div class="factusol-header__details">
+                    <h1 class="factusol-header__title">Factusol Cloud</h1>
+                    <div class="factusol-header__meta">
+                        <span class="factusol-header__company">{{ status.empresa_nombre or 'Sin empresa' }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="factusol-header__status">
+                <span class="factusol-status factusol-status--connected">
+                    <span class="factusol-status__dot"></span>
+                    {{ trans('common.connected', default='Conectado') }}
+                </span>
+            </div>
+        </header>
+
+        <!-- Statistics -->
+        <section class="factusol-stats">
+            <div class="factusol-stat">
+                <span class="factusol-stat__value">{{ status.total_proveedores_synced or 0 }}</span>
+                <span class="factusol-stat__label">{{ trans('integrations.factusol.total_proveedores', default='Proveedores sincronizados') }}</span>
+            </div>
+            <div class="factusol-stat">
+                <span class="factusol-stat__value">{{ status.total_facturas_exported or 0 }}</span>
+                <span class="factusol-stat__label">{{ trans('integrations.factusol.total_facturas', default='Facturas exportadas') }}</span>
+            </div>
+            {% if status.last_proveedor_sync_at %}
+            <div class="factusol-stat factusol-stat--small">
+                <span class="factusol-stat__value factusol-stat__value--time">{{ status.last_proveedor_sync_at }}</span>
+                <span class="factusol-stat__label">{{ trans('integrations.factusol.last_sync', default='Última sincronización') }}</span>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- Features Section -->
+        <section class="factusol-section">
+            <h2 class="factusol-section__title">{{ trans('integrations.factusol.features', default='Funcionalidades') }}</h2>
+
+            <div class="factusol-toggles">
+                <div class="factusol-toggle">
+                    <div class="factusol-toggle__content">
+                        <div class="factusol-toggle__icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                        </div>
+                        <div class="factusol-toggle__text">
+                            <h3>{{ trans('integrations.factusol.proveedor_sync', default='Sincronización de proveedores') }}</h3>
+                            <p>{{ trans('integrations.factusol.proveedor_sync_desc', default='Importar automáticamente proveedores de Factusol como contactos.') }}</p>
+                        </div>
+                    </div>
+                    <label class="factusol-switch">
+                        <input type="checkbox" id="proveedor-sync-toggle" {% if status.proveedor_sync_enabled %}checked{% endif %}>
+                        <span class="factusol-switch__slider"></span>
+                    </label>
+                </div>
+
+                <div class="factusol-toggle">
+                    <div class="factusol-toggle__content">
+                        <div class="factusol-toggle__icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <path d="M12 18v-6"/>
+                                <path d="M9 15l3 3 3-3"/>
+                            </svg>
+                        </div>
+                        <div class="factusol-toggle__text">
+                            <h3>{{ trans('integrations.factusol.factura_export', default='Exportación de facturas') }}</h3>
+                            <p>{{ trans('integrations.factusol.factura_export_desc', default='Exportar automáticamente facturas verificadas como Facturas Recibidas en Factusol.') }}</p>
+                        </div>
+                    </div>
+                    <label class="factusol-switch">
+                        <input type="checkbox" id="factura-export-toggle" {% if status.factura_export_enabled %}checked{% endif %}>
+                        <span class="factusol-switch__slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="factusol-actions">
+                {% if status.proveedor_sync_enabled %}
+                <button id="sync-now-btn" class="factusol-btn factusol-btn--secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                    {{ trans('integrations.factusol.sync_now', default='Sincronizar ahora') }}
+                </button>
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- Sync History Section -->
+        <section class="factusol-section">
+            <div class="factusol-section__header">
+                <h2 class="factusol-section__title">{{ trans('integrations.factusol.sync_history', default='Historial de sincronización') }}</h2>
+            </div>
+
+            {% if sync_history %}
+            <div class="factusol-history">
+                {% for item in sync_history %}
+                <div class="factusol-history__item">
+                    <div class="factusol-history__type">
+                        {% if item.sync_type == 'manual' %}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2v4"/>
+                            <path d="M12 18v4"/>
+                            <path d="M4.93 4.93l2.83 2.83"/>
+                            <path d="M16.24 16.24l2.83 2.83"/>
+                            <path d="M2 12h4"/>
+                            <path d="M18 12h4"/>
+                            <path d="M4.93 19.07l2.83-2.83"/>
+                            <path d="M16.24 7.76l2.83-2.83"/>
+                        </svg>
+                        <span>Manual</span>
+                        {% elif item.sync_type == 'cron' or item.sync_type == 'reconciliation' %}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M12 6v6l4 2"/>
+                        </svg>
+                        <span>Programado</span>
+                        {% else %}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                            <path d="M3 3v5h5"/>
+                        </svg>
+                        <span>{{ item.sync_type }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="factusol-history__status">
+                        <span class="factusol-badge factusol-badge--{{ item.status }}">
+                            {% if item.status == 'completed' %}Completado
+                            {% elif item.status == 'partial' %}Parcial
+                            {% elif item.status == 'failed' %}Error
+                            {% elif item.status == 'started' %}En proceso
+                            {% else %}{{ item.status }}{% endif %}
+                        </span>
+                    </div>
+                    <div class="factusol-history__count">
+                        <span class="factusol-history__count-value">{{ item.items_succeeded or 0 }}</span>
+                        <span class="factusol-history__count-sep">/</span>
+                        <span class="factusol-history__count-total">{{ item.items_processed or 0 }}</span>
+                    </div>
+                    <div class="factusol-history__date">{{ item.started_at }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="factusol-empty">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 6v6l4 2"/>
+                </svg>
+                <p>{{ trans('integrations.factusol.no_history', default='No hay historial de sincronización') }}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- Connection Management -->
+        <section class="factusol-section factusol-section--footer">
+            <div class="factusol-management">
+                <a href="{{ url_for('factusol.factusol_select_empresa', mailbox_id=mailbox.id) }}" class="factusol-btn factusol-btn--ghost">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <path d="M3 9h18"/>
+                        <path d="M9 21V9"/>
+                    </svg>
+                    {{ trans('integrations.factusol.change_empresa', default='Cambiar empresa') }}
+                </a>
+                <form action="{{ url_for('factusol.factusol_disconnect', mailbox_id=mailbox.id) }}" method="POST" class="factusol-disconnect-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="factusol-btn factusol-btn--danger" onclick="return confirm('{{ trans('integrations.factusol.disconnect_confirm', default='¿Estás seguro de que quieres desconectar?') }}')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+                            <line x1="12" y1="2" x2="12" y2="12"/>
+                        </svg>
+                        {{ trans('common.disconnect', default='Desconectar') }}
+                    </button>
+                </form>
+            </div>
+        </section>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+.factusol-page {
+    --factusol-primary: #1a4f8b;
+    --factusol-primary-dark: #0d2d4f;
+    --factusol-primary-light: #2a6bb5;
+    --factusol-accent: #ffc107;
+    --factusol-accent-dark: #e5ad00;
+    --factusol-accent-light: #ffd54f;
+    --factusol-success: #059669;
+    --factusol-success-light: #D1FAE5;
+    --factusol-danger: #DC2626;
+    --factusol-danger-light: #FEE2E2;
+    --factusol-warning: #D97706;
+    --factusol-warning-light: #FEF3C7;
+    --factusol-gray-50: #F9FAFB;
+    --factusol-gray-100: #F3F4F6;
+    --factusol-gray-200: #E5E7EB;
+    --factusol-gray-300: #D1D5DB;
+    --factusol-gray-400: #9CA3AF;
+    --factusol-gray-500: #6B7280;
+    --factusol-gray-600: #4B5563;
+    --factusol-gray-700: #374151;
+    --factusol-gray-800: #1F2937;
+    --factusol-gray-900: #111827;
+    --factusol-radius: 8px;
+    --factusol-radius-lg: 12px;
+    --factusol-radius-xl: 16px;
+    --factusol-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --factusol-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+    --factusol-shadow-lg: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    --factusol-transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 32px;
+    max-width: 720px;
+    margin: 0 auto;
+    animation: factusol-fadeIn 0.4s ease-out;
+}
+
+@keyframes factusol-fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Navigation */
+/* ═══════════════════════════════════════════════════════════════ */
+.factusol-nav {
+    margin-bottom: 32px;
+}
+
+.factusol-nav__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--factusol-gray-500);
+    text-decoration: none;
+    transition: color var(--factusol-transition);
+}
+
+.factusol-nav__link:hover {
+    color: var(--factusol-primary);
+}
+
+.factusol-nav__link svg {
+    transition: transform var(--factusol-transition);
+}
+
+.factusol-nav__link:hover svg {
+    transform: translateX(-2px);
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* ONBOARDING STATE */
+/* ═══════════════════════════════════════════════════════════════ */
+.factusol-onboarding {
+    text-align: center;
+    padding: 40px 0;
+}
+
+.factusol-hero {
+    margin-bottom: 32px;
+}
+
+.factusol-hero__logo {
+    width: 88px;
+    height: 88px;
+    margin: 0 auto 24px;
+    animation: factusol-logoFloat 3s ease-in-out infinite;
+}
+
+@keyframes factusol-logoFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+
+.factusol-hero__logo svg {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--factusol-radius-xl);
+    box-shadow: var(--factusol-shadow-lg), 0 0 0 1px rgba(26, 79, 139, 0.1);
+}
+
+.factusol-hero__title {
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: var(--factusol-gray-900);
+    margin: 0 0 6px;
+    letter-spacing: -0.025em;
+}
+
+.factusol-hero__subtitle {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--factusol-primary);
+    margin: 0;
+    opacity: 0.85;
+}
+
+.factusol-description {
+    max-width: 500px;
+    margin: 0 auto 48px;
+}
+
+.factusol-description__text {
+    font-size: 1rem;
+    line-height: 1.7;
+    color: var(--factusol-gray-600);
+    margin: 0;
+}
+
+/* Feature Cards */
+.factusol-features {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 48px;
+    text-align: left;
+}
+
+.factusol-feature {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px 24px;
+    background: white;
+    border: 1px solid var(--factusol-gray-200);
+    border-radius: var(--factusol-radius-lg);
+    transition: all var(--factusol-transition);
+}
+
+.factusol-feature:hover {
+    border-color: var(--factusol-primary);
+    box-shadow: var(--factusol-shadow), 0 0 0 3px rgba(26, 79, 139, 0.08);
+    transform: translateY(-1px);
+}
+
+.factusol-feature__icon {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--factusol-primary) 0%, var(--factusol-primary-dark) 100%);
+    border-radius: var(--factusol-radius);
+    color: white;
+    box-shadow: 0 2px 4px rgba(26, 79, 139, 0.3);
+}
+
+.factusol-feature__title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--factusol-gray-900);
+    margin: 0 0 4px;
+}
+
+.factusol-feature__text {
+    font-size: 0.875rem;
+    color: var(--factusol-gray-500);
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* Connect Button */
+.factusol-connect {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.factusol-connect__prompt {
+    font-size: 0.9375rem;
+    color: var(--factusol-gray-600);
+    margin: 0 0 8px;
+}
+
+.factusol-connect__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 32px;
+    background: linear-gradient(135deg, var(--factusol-primary) 0%, var(--factusol-primary-dark) 100%);
+    color: white;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    border-radius: var(--factusol-radius);
+    text-decoration: none;
+    transition: all var(--factusol-transition);
+    box-shadow: var(--factusol-shadow-lg), 0 0 0 1px rgba(26, 79, 139, 0.1);
+}
+
+.factusol-connect__button:hover {
+    background: linear-gradient(135deg, var(--factusol-primary-light) 0%, var(--factusol-primary) 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px -4px rgba(26, 79, 139, 0.3);
+}
+
+.factusol-connect__button:active {
+    transform: translateY(0);
+}
+
+.factusol-connect__logo {
+    flex-shrink: 0;
+    border-radius: 4px;
+}
+
+.factusol-connect__hint {
+    font-size: 0.8125rem;
+    color: var(--factusol-gray-400);
+    margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* CONNECTED STATE */
+/* ═══════════════════════════════════════════════════════════════ */
+.factusol-connected {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* Header */
+.factusol-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    background: linear-gradient(135deg, var(--factusol-primary) 0%, var(--factusol-primary-dark) 100%);
+    border-radius: var(--factusol-radius-lg);
+    color: white;
+    box-shadow: var(--factusol-shadow-lg);
+}
+
+.factusol-header__info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.factusol-header__logo {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+}
+
+.factusol-header__logo svg {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--factusol-radius);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.factusol-header__title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin: 0 0 2px;
+}
+
+.factusol-header__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+    opacity: 0.9;
+}
+
+.factusol-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.factusol-status--connected {
+    background: rgba(5, 150, 105, 0.2);
+    color: #6EE7B7;
+}
+
+.factusol-status__dot {
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    border-radius: 50%;
+    animation: factusol-pulse 2s ease-in-out infinite;
+}
+
+@keyframes factusol-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* Statistics */
+.factusol-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+}
+
+.factusol-stat {
+    padding: 20px;
+    background: white;
+    border: 1px solid var(--factusol-gray-200);
+    border-radius: var(--factusol-radius-lg);
+    text-align: center;
+    transition: all var(--factusol-transition);
+}
+
+.factusol-stat:hover {
+    border-color: var(--factusol-primary);
+    box-shadow: var(--factusol-shadow);
+}
+
+.factusol-stat__value {
+    display: block;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--factusol-primary);
+    line-height: 1;
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.factusol-stat__value--time {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--factusol-gray-600);
+}
+
+.factusol-stat__label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--factusol-gray-500);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.factusol-stat--small {
+    grid-column: span 1;
+}
+
+/* Sections */
+.factusol-section {
+    background: white;
+    border: 1px solid var(--factusol-gray-200);
+    border-radius: var(--factusol-radius-lg);
+    padding: 24px;
+}
+
+.factusol-section__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.factusol-section__title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--factusol-gray-900);
+    margin: 0 0 16px;
+}
+
+.factusol-section__header .factusol-section__title {
+    margin: 0;
+}
+
+/* Toggle Cards */
+.factusol-toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.factusol-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: var(--factusol-gray-50);
+    border-radius: var(--factusol-radius);
+    border: 1px solid transparent;
+    transition: all var(--factusol-transition);
+}
+
+.factusol-toggle:hover {
+    background: var(--factusol-gray-100);
+    border-color: var(--factusol-gray-200);
+}
+
+.factusol-toggle__content {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.factusol-toggle__icon {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border: 1px solid var(--factusol-gray-200);
+    border-radius: var(--factusol-radius);
+    color: var(--factusol-primary);
+}
+
+.factusol-toggle__text h3 {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--factusol-gray-900);
+    margin: 0 0 2px;
+}
+
+.factusol-toggle__text p {
+    font-size: 0.8125rem;
+    color: var(--factusol-gray-500);
+    margin: 0;
+    line-height: 1.4;
+}
+
+/* Switch */
+.factusol-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.factusol-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.factusol-switch__slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--factusol-gray-300);
+    border-radius: 24px;
+    transition: background var(--factusol-transition);
+}
+
+.factusol-switch__slider::before {
+    position: absolute;
+    content: "";
+    width: 18px;
+    height: 18px;
+    left: 3px;
+    bottom: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: transform var(--factusol-transition);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.factusol-switch input:checked + .factusol-switch__slider {
+    background: var(--factusol-success);
+}
+
+.factusol-switch input:checked + .factusol-switch__slider::before {
+    transform: translateX(20px);
+}
+
+.factusol-switch input:focus-visible + .factusol-switch__slider {
+    outline: 2px solid var(--factusol-primary);
+    outline-offset: 2px;
+}
+
+/* Actions */
+.factusol-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--factusol-gray-200);
+}
+
+/* Buttons */
+.factusol-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border-radius: var(--factusol-radius);
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all var(--factusol-transition);
+}
+
+.factusol-btn--secondary {
+    background: var(--factusol-gray-100);
+    color: var(--factusol-gray-700);
+}
+
+.factusol-btn--secondary:hover {
+    background: var(--factusol-gray-200);
+}
+
+.factusol-btn--ghost {
+    background: transparent;
+    color: var(--factusol-gray-600);
+    border: 1px solid var(--factusol-gray-300);
+}
+
+.factusol-btn--ghost:hover {
+    background: var(--factusol-gray-50);
+    border-color: var(--factusol-gray-400);
+}
+
+.factusol-btn--danger {
+    background: var(--factusol-danger-light);
+    color: var(--factusol-danger);
+}
+
+.factusol-btn--danger:hover {
+    background: #FECACA;
+}
+
+/* History */
+.factusol-history {
+    display: flex;
+    flex-direction: column;
+}
+
+.factusol-history__item {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 0.75fr 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--factusol-gray-100);
+    font-size: 0.8125rem;
+}
+
+.factusol-history__item:last-child {
+    border-bottom: none;
+}
+
+.factusol-history__type {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--factusol-gray-700);
+    font-weight: 500;
+}
+
+.factusol-history__type svg {
+    color: var(--factusol-gray-400);
+}
+
+.factusol-history__count {
+    font-variant-numeric: tabular-nums;
+}
+
+.factusol-history__count-value {
+    font-weight: 600;
+    color: var(--factusol-gray-900);
+}
+
+.factusol-history__count-sep {
+    color: var(--factusol-gray-400);
+    margin: 0 2px;
+}
+
+.factusol-history__count-total {
+    color: var(--factusol-gray-500);
+}
+
+.factusol-history__date {
+    color: var(--factusol-gray-500);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Badges */
+.factusol-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.factusol-badge--completed {
+    background: var(--factusol-success-light);
+    color: var(--factusol-success);
+}
+
+.factusol-badge--failed {
+    background: var(--factusol-danger-light);
+    color: var(--factusol-danger);
+}
+
+.factusol-badge--started,
+.factusol-badge--partial {
+    background: var(--factusol-warning-light);
+    color: var(--factusol-warning);
+}
+
+/* Empty State */
+.factusol-empty {
+    text-align: center;
+    padding: 32px 16px;
+    color: var(--factusol-gray-400);
+}
+
+.factusol-empty svg {
+    margin-bottom: 12px;
+    opacity: 0.5;
+}
+
+.factusol-empty p {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+/* Footer Section */
+.factusol-section--footer {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+.factusol-management {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.factusol-disconnect-form {
+    display: inline;
+}
+
+/* Spinner for Sync */
+.factusol-btn .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: factusol-spin 0.6s linear infinite;
+}
+
+@keyframes factusol-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Responsive */
+/* ═══════════════════════════════════════════════════════════════ */
+@media (max-width: 640px) {
+    .factusol-page {
+        padding: 20px 16px;
+    }
+
+    .factusol-hero__title {
+        font-size: 1.5rem;
+    }
+
+    .factusol-feature {
+        padding: 16px;
+    }
+
+    .factusol-feature__icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .factusol-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .factusol-stats {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .factusol-toggle {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .factusol-toggle__content {
+        width: 100%;
+    }
+
+    .factusol-switch {
+        align-self: flex-end;
+    }
+
+    .factusol-history__item {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .factusol-history__type {
+        grid-column: span 2;
+    }
+
+    .factusol-actions {
+        flex-direction: column;
+    }
+
+    .factusol-actions .factusol-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .factusol-management {
+        flex-direction: column;
+    }
+
+    .factusol-management .factusol-btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = '{{ csrf_token() }}';
+    const mailboxId = '{{ mailbox.id }}';
+
+    // Feature toggle handlers
+    const proveedorSyncToggle = document.getElementById('proveedor-sync-toggle');
+    const facturaExportToggle = document.getElementById('factura-export-toggle');
+
+    function toggleFeature(feature, enabled) {
+        const formData = new FormData();
+        formData.append('feature', feature);
+        formData.append('enabled', enabled ? 'true' : 'false');
+
+        fetch(`/mailbox/${mailboxId}/integrations/factusol/enable`, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-Token': csrfToken,
+                'Accept': 'application/json'
+            },
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (!data.success && data.error) {
+                alert('Error: ' + data.error);
+                // Revert toggle
+                if (feature === 'proveedor_sync' && proveedorSyncToggle) {
+                    proveedorSyncToggle.checked = !enabled;
+                } else if (feature === 'factura_export' && facturaExportToggle) {
+                    facturaExportToggle.checked = !enabled;
+                }
+            } else {
+                // Reload to update UI
+                location.reload();
+            }
+        })
+        .catch(error => {
+            console.error('Toggle error:', error);
+            alert('Error al cambiar configuración');
+        });
+    }
+
+    if (proveedorSyncToggle) {
+        proveedorSyncToggle.addEventListener('change', function() {
+            toggleFeature('proveedor_sync', this.checked);
+        });
+    }
+
+    if (facturaExportToggle) {
+        facturaExportToggle.addEventListener('change', function() {
+            toggleFeature('factura_export', this.checked);
+        });
+    }
+
+    // Sync now button
+    const syncNowBtn = document.getElementById('sync-now-btn');
+    if (syncNowBtn) {
+        syncNowBtn.addEventListener('click', function() {
+            this.disabled = true;
+            const originalContent = this.innerHTML;
+            this.innerHTML = '<span class="spinner"></span> Sincronizando...';
+
+            const formData = new FormData();
+
+            fetch(`/mailbox/${mailboxId}/integrations/factusol/sync`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-Token': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    this.innerHTML = `
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                            <polyline points="22 4 12 14.01 9 11.01"/>
+                        </svg>
+                        Sincronización iniciada
+                    `;
+                    setTimeout(() => {
+                        location.reload();
+                    }, 1500);
+                } else {
+                    alert('Error: ' + (data.error || 'Error desconocido'));
+                    this.disabled = false;
+                    this.innerHTML = originalContent;
+                }
+            })
+            .catch(error => {
+                console.error('Sync error:', error);
+                alert('Error al iniciar sincronización');
+                this.disabled = false;
+                this.innerHTML = originalContent;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

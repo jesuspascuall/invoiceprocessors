@@ -1,0 +1,1094 @@
+{% extends 'base.html' %}
+{% set menu_active = 'home' %}
+{% set mailbox_id = mailbox_id or active_processor_id %}
+{% set mailbox_name = mailbox_name or active_processor_name %}
+{% block body %}
+<style>
+  .identities-manager {
+    margin-top: 16px;
+    border-top: 1px solid var(--border-color, #e5e7eb);
+    padding-top: 16px;
+  }
+
+  .identities-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .identity-row {
+    display: flex;
+    gap: 8px;
+    align-items: start;
+  }
+
+  .identity-row>div {
+    flex: 1;
+  }
+
+  .identity-row input {
+    width: 100%;
+  }
+
+  .identity-row button {
+    margin_top: 24px;
+    color: var(--danger-color, #ef4444);
+  }
+</style>
+<div class="home-actions row">
+  <div class="grow">
+    <h1 class="page-title">{{ trans('home.title', default='Your processors') }}</h1>
+    <div class="muted">{{ trans('home.subtitle', default='Select a processor or create a new one to start importing
+      invoices.') }}</div>
+  </div>
+  <div class="row" style="gap:12px">
+    <button id="btnArchiveToggle" class="btn ghost" type="button">{{ trans('home.archive_button', default='Archived')
+      }}</button>
+    <button id="btnNewProcessor" class="btn primary" type="button">{{ trans('home.new_processor', default='New
+      processor') }}</button>
+  </div>
+</div>
+{% set has_processors = processors and processors|length > 0 %}
+<div id="emptyState" class="empty-state{% if has_processors %} is-hidden{% endif %}" {% if has_processors %}hidden
+  aria-hidden="true" {% endif %}>
+  <div class="empty-state__title">{{ trans('home.empty_state_title', default='No processors yet') }}</div>
+  <div class="empty-state__subtitle">{{ trans('home.empty_state_subtitle', default='Create a processor to organize your
+    invoice mailboxes.') }}</div>
+  <button class="btn primary" type="button" data-action="create">{{ trans('home.create_first', default='Create the first
+    processor') }}</button>
+</div>
+<div id="processorsGrid" class="processor-grid" {% if not has_processors %}hidden{% endif %}>
+  {% for p in processors %}
+  <div class="card processor-card{% if active_processor_id and p.id == active_processor_id %} is-active{% endif %}"
+    data-id="{{ p.id }}" data-title="{{ p.title }}" data-description="{{ p.description }}"
+    data-company-name="{{ p.company_name }}" data-company-tax-id="{{ p.company_tax_id }}"
+    data-created-at="{{ p.created_at }}" data-updated-at="{{ p.updated_at }}"
+    data-last-invoice-at="{{ p.last_invoice_at }}" data-archivo="{{ 'true' if p.archivo else 'false' }}">
+    {% if active_processor_id and p.id == active_processor_id %}
+    <span class="processor-card__status">{{ trans('home.active_badge', default='Active') }}</span>
+    {% endif %}
+    <div class="card-menu" data-role="card-menu">
+      <button class="card-menu__trigger" type="button" aria-label="{{ trans('actions.actions', default='Acciones') }}"
+        aria-expanded="false">⋮</button>
+      <div class="card-menu__list" role="menu">
+        <button class="card-menu__item js-edit" type="button" role="menuitem">{{ trans('actions.edit', default='Edit')
+          }}</button>
+        <button class="card-menu__item js-archive" type="button" role="menuitem">{{ trans('home.archive_action',
+          default='Archive') }}</button>
+      </div>
+    </div>
+    <div class="processor-card__title">{{ p.title }}</div>
+    <div class="processor-card__desc">{% if p.description %}{{ p.description }}{% else %}{{ trans('home.no_description',
+      default='No description') }}{% endif %}</div>
+    <div class="processor-card__meta">
+      <div><span class="processor-card__meta-label">{{ trans('home.company_label', default='Company') }}:</span> {% if
+        p.company_name %}{{ p.company_name }}{% else %}{{ trans('home.unassigned', default='Unassigned') }}{% endif %}
+      </div>
+      <div><span class="processor-card__meta-label">{{ trans('home.tax_id_label', default='Tax ID') }}:</span> {% if
+        p.company_tax_id %}{{ p.company_tax_id }}{% else %}--{% endif %}</div>
+    </div>
+    <div class="processor-card__last muted">
+      <span class="processor-card__meta-label">{{ trans('home.last_invoice_label', default='Last imported invoice')
+        }}:</span>
+      <span class="js-last-invoice">--</span>
+    </div>
+    <div class="processor-card__actions row">
+      <button class="btn primary js-open-import" type="button">{{ trans('home.open_processor', default='Open processor')
+        }}</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div id="createModal" class="modal-backdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div id="createTitle" style="font-weight:700">{{ trans('home.new_processor_title', default='New processor') }}
+      </div>
+      <button id="createClose" class="btn" type="button" style="padding:6px 10px">✕</button>
+    </div>
+    <form id="createForm" class="panel" style="box-shadow:none;margin-top:10px">
+      <div class="form-grid">
+        <div>
+          <label for="createTitleInput" class="muted" style="display:block;margin-bottom:6px">{{
+            trans('home.name_label', default='Name') }}</label>
+          <input id="createTitleInput" type="text" name="title" required />
+        </div>
+        <div>
+          <label for="createDescriptionInput" class="muted" style="display:block;margin-bottom:6px">{{
+            trans('home.description_label', default='Description') }}</label>
+          <textarea id="createDescriptionInput" name="description"
+            placeholder="{{ trans('home.description_placeholder', default='Describe the processor goal') }}"></textarea>
+        </div>
+        <div>
+          <label for="createCompanyNameInput" class="muted" style="display:block;margin-bottom:6px">{{
+            trans('home.legal_name_label', default='Legal name / company') }}</label>
+          <input id="createCompanyNameInput" type="text" name="company_name" required />
+        </div>
+        <div>
+          <label for="createCompanyTaxInput" class="muted" style="display:block;margin-bottom:6px">{{
+            trans('home.tax_id_label', default='Tax ID') }}</label>
+          <input id="createCompanyTaxInput" type="text" name="company_tax_id" required />
+        </div>
+        <div class="identities-manager">
+          <label class="muted" style="display:block;margin-bottom:6px">{{ trans('home.avail_identities',
+            default='Additional Identities') }}</label>
+          <div class="identities-list" id="createIdentitiesList"></div>
+          <button type="button" class="btn small ghost js-add-identity" data-target="createIdentitiesList">+ {{
+            trans('common.add', default='Add') }}</button>
+        </div>
+
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:16px">
+        <button type="button" class="btn" data-dismiss="create">{{ trans('common.cancel', default='Cancel') }}</button>
+        <button type="submit" class="btn primary">{{ trans('home.create_processor', default='Create processor')
+          }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="editModal" class="modal-backdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div id="editTitle" style="font-weight:700">{{ trans('home.edit_processor_title', default='Edit processor') }}
+      </div>
+      <button id="editClose" class="btn" type="button" style="padding:6px 10px">✕</button>
+    </div>
+    <form id="editForm" class="panel" style="box-shadow:none;margin-top:10px">
+      <input type="hidden" name="id" />
+      <div class="form-grid">
+        <div>
+          <label for="editTitleInput" class="muted" style="display:block;margin-bottom:6px">{{ trans('home.name_label',
+            default='Name') }}</label>
+          <input id="editTitleInput" type="text" name="title" required />
+        </div>
+        <div>
+          <label for="editDescriptionInput" class="muted" style="display:block;margin-bottom:6px">{{
+            trans('home.description_label', default='Description') }}</label>
+          <textarea id="editDescriptionInput" name="description"
+            placeholder="{{ trans('home.description_placeholder', default='Describe the processor goal') }}"></textarea>
+        </div>
+        <div>
+          <label for="editCompanyNameInput" class="muted" style="display:block;margin-bottom:6px">{{
+            trans('home.legal_name_label', default='Legal name / company') }}</label>
+          <input id="editCompanyNameInput" type="text" name="company_name" required />
+        </div>
+        <div>
+          <label for="editCompanyTaxInput" class="muted" style="display:block;margin-bottom:6px">{{
+            trans('home.tax_id_label', default='Tax ID') }}</label>
+          <input id="editCompanyTaxInput" type="text" name="company_tax_id" required />
+        </div>
+        <div class="identities-manager">
+          <label class="muted" style="display:block;margin-bottom:6px">{{ trans('home.avail_identities',
+            default='Additional Identities') }}</label>
+          <div class="identities-list" id="editIdentitiesList"></div>
+          <button type="button" class="btn small ghost js-add-identity" data-target="editIdentitiesList">+ {{
+            trans('common.add', default='Add') }}</button>
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:16px">
+        <button type="button" class="btn" data-dismiss="edit">{{ trans('common.cancel', default='Cancel') }}</button>
+        <button type="submit" class="btn primary">{{ trans('home.save_changes', default='Save changes') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<script>
+  window.CSRF_TOKEN = "{{ csrf_token() }}";
+</script>
+<script>
+  (function () {
+    const grid = document.getElementById('processorsGrid');
+    const emptyState = document.getElementById('emptyState');
+    const alertsContainer = document.querySelector('.alerts');
+    const newButton = document.getElementById('btnNewProcessor');
+    const archiveButton = document.getElementById('btnArchiveToggle');
+    const createModal = document.getElementById('createModal');
+    const createForm = document.getElementById('createForm');
+    const createClose = document.getElementById('createClose');
+    const editModal = document.getElementById('editModal');
+    const editForm = document.getElementById('editForm');
+    const editClose = document.getElementById('editClose');
+    const emptyAction = emptyState ? emptyState.querySelector('[data-action="create"]') : null;
+    const IMPORT_URL_TEMPLATE = {{ url_for('mailbox.mailbox_import', mailbox_id = '__PID__') | tojson
+  }};
+  const activeProcessors = new Map();
+  const archivedProcessors = new Map();
+  const initialList = {{ processors | tojson }};
+  let activeId = {{ active_processor_id | tojson }};
+  let editingId = null;
+  let currentMode = 'active';
+  let archivedLoaded = false;
+  let openMenu = null;
+  const I18N = window.APP_I18N || {};
+  const HOME_I18N = I18N.home || {};
+  const COMMON_I18N = I18N.common || {};
+  const ACTIONS_I18N = I18N.actions || {};
+  const TABLE_I18N = I18N.table || {};
+  const MENU_I18N = I18N.menu || {};
+  const homeText = (key, fallback) => HOME_I18N[key] || fallback;
+  const commonText = (key, fallback) => COMMON_I18N[key] || fallback;
+  const actionText = (key, fallback) => ACTIONS_I18N[key] || fallback;
+  const tableText = (key, fallback) => TABLE_I18N[key] || fallback;
+  const menuText = (key, fallback) => MENU_I18N[key] || fallback;
+  const formatText = (template, params = {}) => (template || '').replace(/\\{(\\w+)\\}/g, (_, k) => params[k] ?? `{${k}}`);
+
+  // Identity Helpers
+  function renderIdentityRow(container, data = {}) {
+    const row = document.createElement('div');
+    row.className = 'identity-row';
+    if (data.id) {
+      row.dataset.identityId = data.id;
+    }
+    row.innerHTML = `
+        <div>
+           <label class="muted" style="font-size:0.75rem">Name</label>
+           <input type="text" name="extra_name" value="${data.company_name || ''}" placeholder="Company Name" />
+        </div>
+        <div>
+           <label class="muted" style="font-size:0.75rem">Tax ID</label>
+           <input type="text" name="extra_tax" value="${data.company_tax_id || ''}" placeholder="Tax ID" />
+        </div>
+        <button type="button" class="btn icon ghost" onclick="this.closest('.identity-row').remove()" title="Remove">✕</button>
+      `;
+    container.appendChild(row);
+  }
+
+  function collectIdentities(form, containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return [];
+    const rows = container.querySelectorAll('.identity-row');
+    const list = [];
+
+    // Always include main identity first?
+    // Backend expects 'company_identities' to replace everything.
+    // So we must include Main Identity from form inputs + Extras.
+    // Let's grab main inputs
+    const mainName = form.elements['company_name'] ? form.elements['company_name'].value.trim() : '';
+    const mainTax = form.elements['company_tax_id'] ? form.elements['company_tax_id'].value.trim() : '';
+    if (mainName && mainTax) {
+      const mainItem = { company_name: mainName, company_tax_id: mainTax };
+      // Include main identity's ID if stored (for stable updates without breaking foreign keys)
+      if (container.dataset.mainIdentityId) {
+        mainItem.id = container.dataset.mainIdentityId;
+      }
+      list.push(mainItem);
+    }
+
+    rows.forEach(row => {
+      const name = row.querySelector('input[name="extra_name"]').value.trim();
+      const tax = row.querySelector('input[name="extra_tax"]').value.trim();
+      if (name && tax) {
+        const item = { company_name: name, company_tax_id: tax };
+        // Include ID if present (for stable updates without breaking foreign keys)
+        if (row.dataset.identityId) {
+          item.id = row.dataset.identityId;
+        }
+        list.push(item);
+      }
+    });
+    return list;
+  }
+
+  async function loadIdentities(id, containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = '<div class="muted" style="font-size:0.8rem">Loading...</div>';
+    try {
+      const resp = await fetch(`/api/processors/${encodeURIComponent(id)}/identities`, {
+        headers: { 'X-CSRF-Token': window.CSRF_TOKEN, 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      const data = await resp.json();
+      container.innerHTML = '';
+      if (data.ok && Array.isArray(data.identities)) {
+        // Filter out identities that match the MAIN identity strictly?
+        // Actually, usually Main identity is also in the list if stored in DB.
+        // But UI separates Main inputs from Extra inputs.
+        // We should find which one matches Main inputs and exclude it from Extra list?
+        // Or just list ALL in Extra except the one that is displayed in Main inputs?
+        // Problem: Main inputs are from 'processor_info' columns. Additional are in 'processor_identities'.
+        // My backend logic: 'processor_identities' table stores ALL.
+        // So when loading, we should skip the one that is currently in 'company_name'/'company_tax_id' inputs.
+        // But 'openEditModal' sets inputs from 'getProcessorById' (processor_info).
+        // Let's get current main values from form.
+        const form = document.getElementById('editForm');
+        const mName = form ? form.elements['company_name'].value.trim() : '';
+        const mTax = form ? form.elements['company_tax_id'].value.trim() : '';
+
+        data.identities.forEach(ident => {
+          // Skip if matches main (approximately) but store its ID for updates
+          if (mName && mTax && ident.company_name === mName && ident.company_tax_id === mTax) {
+            // Store the main identity's ID as data attribute on the container
+            if (ident.id) {
+              container.dataset.mainIdentityId = ident.id;
+            }
+            return;
+          }
+          renderIdentityRow(container, ident);
+        });
+      }
+    } catch (e) {
+      console.error(e);
+      container.innerHTML = '';
+    }
+  }
+
+  // Bind Add Buttons
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.classList.contains('js-add-identity')) {
+      const targetId = e.target.dataset.target;
+      const container = document.getElementById(targetId);
+      if (container) renderIdentityRow(container);
+    }
+  });
+
+  function boolFromValue(value) {
+    if (typeof value === 'boolean') return value;
+    if (value == null) return false;
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (!normalized) return false;
+      return ['true', 't', '1', 'yes', 'y', 'si', 'sí'].includes(normalized);
+    }
+    return Boolean(value);
+  }
+
+  function formatDate(value) {
+    if (!value) return '--';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '--';
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
+  function pushAlert(kind, message) {
+    if (!alertsContainer || !message) return;
+    const el = document.createElement('div');
+    el.className = `alert ${kind}`.trim();
+    el.textContent = message;
+    alertsContainer.appendChild(el);
+    setTimeout(() => {
+      if (el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    }, 5000);
+  }
+
+  function openModal(modal) {
+    if (!modal) return;
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    const firstInput = modal.querySelector('input, textarea');
+    if (firstInput) {
+      setTimeout(() => firstInput.focus(), 50);
+    }
+  }
+
+  function closeModal(modal) {
+    if (!modal) return;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function closeOpenMenu() {
+    if (!openMenu) return;
+    const trigger = openMenu.querySelector('.card-menu__trigger');
+    if (trigger) {
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+    openMenu.classList.remove('is-open');
+    openMenu = null;
+  }
+
+  function toggleMenu(menu) {
+    if (!menu) return;
+    if (openMenu && openMenu !== menu) {
+      closeOpenMenu();
+    }
+    const trigger = menu.querySelector('.card-menu__trigger');
+    const willOpen = !menu.classList.contains('is-open');
+    if (willOpen) {
+      menu.classList.add('is-open');
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      openMenu = menu;
+    } else {
+      menu.classList.remove('is-open');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      openMenu = null;
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    if (openMenu && !openMenu.contains(event.target)) {
+      closeOpenMenu();
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closeOpenMenu();
+    }
+  });
+
+  function updateNavLinks(processor) {
+    const titleTarget = document.querySelector('[data-role="active-processor-name"]');
+    const subnav = document.querySelector('[data-role="processor-subnav"]');
+    const links = document.querySelectorAll('[data-role="processor-link"]');
+    if (!processor) {
+      if (titleTarget) {
+        titleTarget.textContent = menuText('no_processor', 'No processor');
+      }
+      if (subnav) {
+        subnav.setAttribute('hidden', 'hidden');
+      }
+      links.forEach(link => {
+        link.setAttribute('aria-disabled', 'true');
+      });
+      return;
+    }
+    const displayName = processor.title || processor.name || processor.id;
+    if (titleTarget) {
+      titleTarget.textContent = displayName;
+    }
+    if (subnav) {
+      subnav.removeAttribute('hidden');
+    }
+    const pid = encodeURIComponent(processor.id);
+    links.forEach(link => {
+      const template = link.getAttribute('data-href-template');
+      if (template) {
+        link.setAttribute('href', template.replace('__PID__', pid));
+      }
+      link.removeAttribute('aria-disabled');
+    });
+  }
+
+  function getProcessorById(id) {
+    if (!id) return null;
+    return activeProcessors.get(id) || archivedProcessors.get(id) || null;
+  }
+
+  function metaRow(label, value) {
+    const row = document.createElement('div');
+    const labelSpan = document.createElement('span');
+    labelSpan.style.fontWeight = '600';
+    labelSpan.textContent = `${label}: `;
+    row.appendChild(labelSpan);
+    row.appendChild(document.createTextNode(value || ''));
+    return row;
+  }
+
+  function buildCardMenu(proc) {
+    const menu = document.createElement('div');
+    menu.className = 'card-menu';
+    menu.dataset.id = proc.id;
+    const actionsLabel = homeText('actions_label', actionText('actions', 'Actions'));
+    const editLabel = homeText('edit_action', actionText('edit', 'Edit'));
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'card-menu__trigger';
+    trigger.setAttribute('aria-label', actionsLabel);
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.innerHTML = '⋮';
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleMenu(menu);
+    });
+    menu.addEventListener('click', (event) => event.stopPropagation());
+    const list = document.createElement('div');
+    list.className = 'card-menu__list';
+    list.setAttribute('role', 'menu');
+
+    const editItem = document.createElement('button');
+    editItem.type = 'button';
+    editItem.className = 'card-menu__item js-edit';
+    editItem.textContent = editLabel;
+    editItem.setAttribute('role', 'menuitem');
+    editItem.setAttribute('aria-label', editLabel);
+    editItem.addEventListener('click', () => {
+      closeOpenMenu();
+      openEditModal(proc.id);
+    });
+    list.appendChild(editItem);
+
+    const archiveItem = document.createElement('button');
+    archiveItem.type = 'button';
+    archiveItem.className = 'card-menu__item js-archive';
+    archiveItem.textContent = proc.archivo
+      ? homeText('unarchive_action', 'Unarchive')
+      : homeText('archive_action', 'Archive');
+    archiveItem.setAttribute('role', 'menuitem');
+    archiveItem.addEventListener('click', () => {
+      closeOpenMenu();
+      handleArchiveAction(proc, !proc.archivo);
+    });
+    list.appendChild(archiveItem);
+
+    menu.appendChild(trigger);
+    menu.appendChild(list);
+    return menu;
+  }
+
+  function buildCard(proc) {
+    const isArchived = !!proc.archivo;
+    const card = document.createElement('div');
+    card.className = 'card processor-card';
+    if (isArchived) {
+      card.classList.add('is-archived');
+    }
+    card.dataset.id = proc.id;
+    card.dataset.archivo = isArchived ? 'true' : 'false';
+    card.dataset.updatedAt = proc.updated_at || '';
+    card.dataset.createdAt = proc.created_at || '';
+    card.dataset.lastInvoiceAt = proc.last_invoice_at || '';
+
+    if (!isArchived && activeId && proc.id === activeId) {
+      const status = document.createElement('span');
+      status.className = 'processor-card__status';
+      status.textContent = homeText('active_badge', 'Active');
+      card.appendChild(status);
+    }
+    if (isArchived) {
+      const status = document.createElement('span');
+      status.className = 'processor-card__status processor-card__status--archived';
+      status.textContent = homeText('archived_badge', 'Archived');
+      card.appendChild(status);
+    }
+
+    card.appendChild(buildCardMenu(proc));
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'processor-card__title';
+    titleEl.textContent = proc.title || homeText('processor_label', 'Processor');
+    card.appendChild(titleEl);
+
+    const descEl = document.createElement('div');
+    descEl.className = 'processor-card__desc';
+    descEl.textContent = proc.description || homeText('no_description', 'No description');
+    card.appendChild(descEl);
+
+    const meta = document.createElement('div');
+    meta.className = 'processor-card__meta';
+    meta.appendChild(metaRow(homeText('company_label', 'Company'), proc.company_name || homeText('unassigned', 'Unassigned')));
+    meta.appendChild(metaRow(homeText('tax_id_label', 'Tax ID'), proc.company_tax_id || '--'));
+    card.appendChild(meta);
+
+    const lastWrap = document.createElement('div');
+    lastWrap.className = 'processor-card__last muted';
+    const lastLabel = document.createElement('span');
+    lastLabel.className = 'processor-card__meta-label';
+    const lastLabelText = homeText('last_invoice_label', 'Last imported invoice');
+    lastLabel.textContent = `${lastLabelText}:`;
+    lastWrap.appendChild(lastLabel);
+    const lastSpan = document.createElement('span');
+    lastSpan.className = 'js-last-invoice';
+    lastSpan.style.marginLeft = '4px';
+    lastSpan.textContent = formatDate(proc.last_invoice_at);
+    lastWrap.appendChild(lastSpan);
+    card.appendChild(lastWrap);
+
+    const actions = document.createElement('div');
+    actions.className = 'processor-card__actions row';
+    if (isArchived) {
+      actions.classList.add('is-archived');
+      const archivedLabel = document.createElement('div');
+      archivedLabel.textContent = homeText('archived_processor', 'Archived processor');
+      actions.appendChild(archivedLabel);
+    } else {
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn primary js-open-import';
+      openBtn.textContent = homeText('open_processor', 'Open processor');
+      openBtn.addEventListener('click', () => handleOpen(proc.id, IMPORT_URL_TEMPLATE, openBtn));
+      actions.appendChild(openBtn);
+    }
+    card.appendChild(actions);
+    return card;
+  }
+
+  function updateEmptyState(hasItems, mode) {
+    if (!emptyState) return;
+    if (hasItems) {
+      emptyState.hidden = true;
+      emptyState.classList.add('is-hidden');
+      emptyState.setAttribute('aria-hidden', 'true');
+      return;
+    }
+    emptyState.hidden = false;
+    emptyState.classList.remove('is-hidden');
+    emptyState.removeAttribute('aria-hidden');
+    const title = emptyState.querySelector('.empty-state__title');
+    const subtitle = emptyState.querySelector('.empty-state__subtitle');
+    if (title) {
+      title.textContent = mode === 'archived'
+        ? homeText('empty_archived_title', 'No archived processors')
+        : homeText('empty_state_title', 'No processors yet');
+    }
+    if (subtitle) {
+      subtitle.textContent = mode === 'archived'
+        ? homeText('empty_archived_subtitle', 'Archive a processor so it shows up here.')
+        : homeText('empty_state_subtitle', 'Create a processor to organize your invoice mailboxes.');
+    }
+    if (emptyAction) {
+      if (mode === 'archived') {
+        emptyAction.setAttribute('hidden', 'hidden');
+        emptyAction.style.display = 'none';
+      } else {
+        emptyAction.removeAttribute('hidden');
+        emptyAction.style.display = '';
+      }
+    }
+  }
+
+  function updateArchiveButtonState() {
+    if (!archiveButton) return;
+    if (currentMode === 'archived') {
+      archiveButton.textContent = homeText('active_button', 'Active');
+      archiveButton.classList.add('is-active');
+    } else {
+      archiveButton.textContent = homeText('archive_button', 'Archived');
+      archiveButton.classList.remove('is-active');
+    }
+  }
+
+  function render() {
+    if (!grid) return;
+    closeOpenMenu();
+    const source = currentMode === 'archived' ? archivedProcessors : activeProcessors;
+    const values = Array.from(source.values());
+    updateEmptyState(values.length > 0, currentMode);
+    if (!values.length) {
+      grid.hidden = true;
+      grid.innerHTML = '';
+      return;
+    }
+    grid.hidden = false;
+    const sorted = values.sort((a, b) => {
+      const bt = Date.parse(b.updated_at || b.created_at || '') || 0;
+      const at = Date.parse(a.updated_at || a.created_at || '') || 0;
+      return bt - at;
+    });
+    const fragment = document.createDocumentFragment();
+    sorted.forEach(proc => {
+      fragment.appendChild(buildCard(proc));
+    });
+    grid.innerHTML = '';
+    grid.appendChild(fragment);
+  }
+
+  function normalizeProcessor(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const pid = (raw.id || raw.processor_id || '').trim();
+    if (!pid) return null;
+    return {
+      id: pid,
+      owner_id: (raw.owner_id || '').trim() || null,
+      title: (raw.title || raw.name || 'Processor').trim() || 'Processor',
+      description: (raw.description || raw.desc || '').trim(),
+      company_name: (raw.company_name || '').trim(),
+      company_tax_id: (raw.company_tax_id || '').trim(),
+      created_at: raw.created_at || null,
+      updated_at: raw.updated_at || null,
+      last_invoice_at: raw.last_invoice_at || raw.last_invoice || null,
+      archivo: boolFromValue(raw.archivo),
+      name: raw.name || raw.title || null,
+    };
+  }
+
+  async function reloadProcessors(mode) {
+    const isArchived = mode === 'archived';
+    try {
+      const resp = await fetch(`/api/processors?archivo=${isArchived ? 'true' : 'false'}`, {
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRF-Token': window.CSRF_TOKEN
+        }
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const message = data && (data.message || data.error)
+          ? data.message || data.error
+          : homeText('could_not_load_processors', 'Could not load the list of processors.');
+        throw new Error(message);
+      }
+      const list = Array.isArray(data.processors) ? data.processors : [];
+      const target = isArchived ? archivedProcessors : activeProcessors;
+      target.clear();
+      list.forEach(item => {
+        const norm = normalizeProcessor(item);
+        if (norm) {
+          target.set(norm.id, norm);
+        }
+      });
+      if (!isArchived && Object.prototype.hasOwnProperty.call(data, 'active_processor_id')) {
+        activeId = data.active_processor_id;
+      }
+      updateNavLinks(activeId ? getProcessorById(activeId) : null);
+      return true;
+    } catch (err) {
+      pushAlert('error', err && err.message ? err.message : homeText('could_not_load_processors', 'Could not load the list of processors.'));
+      return false;
+    }
+  }
+
+  async function selectProcessor(id, options) {
+    const opts = options || {};
+    const button = opts.sourceButton || null;
+    const originalText = button ? button.textContent : null;
+    if (button) {
+      button.disabled = true;
+      button.textContent = commonText('loading', 'Loading...');
+    }
+    try {
+      const resp = await fetch(`/api/processors/${encodeURIComponent(id)}/select`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRF-Token': window.CSRF_TOKEN
+        }
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        const message = data && (data.message || data.error)
+          ? data.message || data.error
+          : homeText('could_not_select_processor', 'Could not select the processor.');
+        throw new Error(message);
+      }
+      const norm = normalizeProcessor(data.processor) || getProcessorById(id);
+      if (norm) {
+        if (norm.archivo) {
+          archivedProcessors.set(norm.id, norm);
+          activeProcessors.delete(norm.id);
+        } else {
+          activeProcessors.set(norm.id, norm);
+          archivedProcessors.delete(norm.id);
+        }
+        activeId = data.active_processor_id || (norm.archivo ? null : norm.id);
+        render();
+        updateNavLinks(activeId ? getProcessorById(activeId) : null);
+      }
+      return true;
+    } catch (err) {
+      pushAlert('error', err && err.message ? err.message : homeText('could_not_select_processor', 'Could not select the processor.'));
+      return false;
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    }
+  }
+
+  async function handleOpen(id, template, button) {
+    if (!template) {
+      await selectProcessor(id, { sourceButton: button });
+      return;
+    }
+    const ok = await selectProcessor(id, { sourceButton: button });
+    if (ok) {
+      window.location.href = template.replace('__PID__', encodeURIComponent(id));
+    }
+  }
+
+  async function handleArchiveAction(proc, shouldArchive) {
+    if (!proc) return;
+
+    const endpoint = shouldArchive
+      ? `/api/processors/${encodeURIComponent(proc.id)}/archive`
+      : `/api/processors/${encodeURIComponent(proc.id)}/unarchive`;
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRF-Token': window.CSRF_TOKEN
+        }
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        const message = data && (data.message || data.error)
+          ? data.message || data.error
+          : homeText('could_not_update_status', 'Could not update the processor status.');
+        throw new Error(message);
+      }
+      const norm = normalizeProcessor(data.processor) || proc;
+      if (norm.archivo) {
+        archivedProcessors.set(norm.id, norm);
+        activeProcessors.delete(norm.id);
+      } else {
+        activeProcessors.set(norm.id, norm);
+        archivedProcessors.delete(norm.id);
+      }
+      if (Object.prototype.hasOwnProperty.call(data, 'active_processor_id')) {
+        activeId = data.active_processor_id;
+      }
+      render();
+      updateNavLinks(activeId ? getProcessorById(activeId) : null);
+      if (shouldArchive) {
+        archivedLoaded = true;
+        pushAlert('success', homeText('processor_archived', 'Processor archived successfully.'));
+      } else {
+        pushAlert('success', homeText('processor_restored', 'Processor restored.'));
+      }
+    } catch (err) {
+      pushAlert('error', err && err.message ? err.message : homeText('could_not_update_status', 'Could not update the processor status.'));
+    }
+  }
+
+  function openCreateModal() {
+    if (!createForm) return;
+    if (currentMode === 'archived') {
+      currentMode = 'active';
+      updateArchiveButtonState();
+      render();
+    }
+    createForm.reset();
+    document.getElementById('createIdentitiesList').innerHTML = '';
+    openModal(createModal);
+  }
+
+  function openEditModal(id) {
+    const data = getProcessorById(id);
+    if (!data || !editForm) return;
+    editingId = id;
+    editForm.elements['id'].value = id;
+    editForm.elements['title'].value = data.title || '';
+    editForm.elements['description'].value = data.description || '';
+    editForm.elements['company_name'].value = data.company_name || '';
+    editForm.elements['company_tax_id'].value = data.company_tax_id || '';
+    loadIdentities(id, 'editIdentitiesList');
+    openModal(editModal);
+  }
+
+  async function toggleArchiveView() {
+    if (!archiveButton) return;
+    const nextMode = currentMode === 'archived' ? 'active' : 'archived';
+    if (nextMode === 'archived' && !archivedLoaded) {
+      const previousLabel = archiveButton.textContent;
+      archiveButton.disabled = true;
+      archiveButton.textContent = commonText('loading', 'Loading...');
+      const ok = await reloadProcessors('archived');
+      archiveButton.disabled = false;
+      archiveButton.textContent = previousLabel;
+      if (!ok) {
+        return;
+      }
+      archivedLoaded = true;
+    }
+    currentMode = nextMode;
+    updateArchiveButtonState();
+    render();
+    archiveButton.blur();
+  }
+
+  if (Array.isArray(initialList)) {
+    initialList.forEach(item => {
+      const norm = normalizeProcessor(item);
+      if (norm) {
+        if (norm.archivo) {
+          archivedProcessors.set(norm.id, norm);
+        } else {
+          activeProcessors.set(norm.id, norm);
+        }
+      }
+    });
+  }
+
+  render();
+  updateArchiveButtonState();
+  updateNavLinks(activeId ? getProcessorById(activeId) : null);
+
+  if (newButton) {
+    newButton.addEventListener('click', openCreateModal);
+  }
+  if (archiveButton) {
+    archiveButton.addEventListener('click', () => {
+      toggleArchiveView();
+    });
+  }
+  if (emptyAction) {
+    emptyAction.addEventListener('click', openCreateModal);
+  }
+  if (createClose) {
+    createClose.addEventListener('click', () => closeModal(createModal));
+  }
+  if (editClose) {
+    editClose.addEventListener('click', () => {
+      editingId = null;
+      closeModal(editModal);
+    });
+  }
+  if (createModal) {
+    createModal.addEventListener('click', (event) => {
+      if (event.target === createModal) {
+        closeModal(createModal);
+      }
+    });
+    const dismissCreate = createModal.querySelector('[data-dismiss="create"]');
+    if (dismissCreate) {
+      dismissCreate.addEventListener('click', () => closeModal(createModal));
+    }
+  }
+  if (editModal) {
+    editModal.addEventListener('click', (event) => {
+      if (event.target === editModal) {
+        editingId = null;
+        closeModal(editModal);
+      }
+    });
+    const dismissEdit = editModal.querySelector('[data-dismiss="edit"]');
+    if (dismissEdit) {
+      dismissEdit.addEventListener('click', () => {
+        editingId = null;
+        closeModal(editModal);
+      });
+    }
+  }
+
+  if (createForm) {
+    createForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('button[type="submit"]');
+      const payload = {
+        title: form.elements['title'].value.trim(),
+        description: form.elements['description'].value.trim(),
+        company_name: form.elements['company_name'].value.trim(),
+        company_name: form.elements['company_name'].value.trim(),
+        company_tax_id: form.elements['company_tax_id'].value.trim(),
+        company_identities: collectIdentities(form, 'createIdentitiesList'),
+      };
+      if (!payload.title || !payload.company_name || !payload.company_tax_id) {
+        pushAlert('warn', homeText('complete_required_fields', 'Complete the required fields.'));
+        return;
+      }
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = commonText('creating', 'Creating...');
+      }
+      try {
+        const resp = await fetch('/api/processors', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-Token': window.CSRF_TOKEN
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          const message = data && (data.message || data.error)
+            ? data.message || data.error
+            : homeText('could_not_create_processor', 'Could not create the processor.');
+          throw new Error(message);
+        }
+        const norm = normalizeProcessor(data.processor);
+        if (norm) {
+          if (norm.archivo) {
+            archivedProcessors.set(norm.id, norm);
+          } else {
+            activeProcessors.set(norm.id, norm);
+            archivedProcessors.delete(norm.id);
+          }
+          activeId = data.active_processor_id || (norm.archivo ? activeId : norm.id);
+          currentMode = 'active';
+          updateArchiveButtonState();
+          render();
+          updateNavLinks(activeId ? getProcessorById(activeId) : null);
+        }
+        closeModal(createModal);
+        form.reset();
+        pushAlert('success', homeText('processor_created', 'Processor created successfully.'));
+      } catch (err) {
+        pushAlert('error', err && err.message ? err.message : homeText('could_not_create_processor', 'Could not create the processor.'));
+      } finally {
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = homeText('create_processor', 'Create processor');
+        }
+      }
+    });
+  }
+
+  if (editForm) {
+    editForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!editingId) {
+        pushAlert('warn', homeText('select_processor_before_save', 'Select a processor before saving.'));
+        return;
+      }
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('button[type="submit"]');
+      const payload = {
+        title: form.elements['title'].value.trim(),
+        description: form.elements['description'].value.trim(),
+        company_name: form.elements['company_name'].value.trim(),
+        company_name: form.elements['company_name'].value.trim(),
+        company_tax_id: form.elements['company_tax_id'].value.trim(),
+        company_identities: collectIdentities(form, 'editIdentitiesList'),
+      };
+      if (!payload.title || !payload.company_name || !payload.company_tax_id) {
+        pushAlert('warn', homeText('complete_required_fields', 'Complete the required fields.'));
+        return;
+      }
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = commonText('saving', 'Saving...');
+      }
+      try {
+        const resp = await fetch(`/api/processors/${encodeURIComponent(editingId)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-Token': window.CSRF_TOKEN
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          const message = data && (data.message || data.error)
+            ? data.message || data.error
+            : homeText('could_not_save_processor', 'Could not save the processor.');
+          throw new Error(message);
+        }
+        const norm = normalizeProcessor(data.processor);
+        if (norm) {
+          if (norm.archivo) {
+            archivedProcessors.set(norm.id, norm);
+            activeProcessors.delete(norm.id);
+          } else {
+            activeProcessors.set(norm.id, norm);
+            archivedProcessors.delete(norm.id);
+          }
+          if (data.active_processor_id) {
+            activeId = data.active_processor_id;
+          }
+          render();
+          if (norm.id === activeId) {
+            updateNavLinks(norm);
+          }
+        }
+        closeModal(editModal);
+        editingId = null;
+        pushAlert('success', homeText('changes_saved', 'Changes saved successfully.'));
+      } catch (err) {
+        pushAlert('error', err && err.message ? err.message : homeText('could_not_save_processor', 'Could not save the processor.'));
+      } finally {
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = homeText('save_changes', 'Save changes');
+        }
+      }
+    });
+  }
+}) ();
+</script>
+
+{% endblock %}

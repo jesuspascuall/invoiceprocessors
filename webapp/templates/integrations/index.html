@@ -1,0 +1,541 @@
+{% extends "base.html" %}
+{% set active_tab = 'integrations' %}
+
+{% block body %}
+<div class="int-page">
+    <!-- Header -->
+    <header class="int-header">
+        <div class="int-header__content">
+            <h1 class="int-header__title">{{ trans('menu.integrations', default='Integrations') }}</h1>
+            <p class="int-header__subtitle">{{ trans('integrations.subtitle', default='Connect your invoice processor with external tools') }}</p>
+        </div>
+    </header>
+
+    <!-- Integration Cards Grid -->
+    <div class="int-grid">
+        <!-- Email Import Card -->
+        <a href="{{ url_for('integrations.email_detail', mailbox_id=mailbox.id) }}"
+           class="int-card {% if email_config and email_config.enabled %}int-card--active{% endif %}">
+            <div class="int-card__logo int-card__logo--email">
+                <svg viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="56" height="56" rx="12" fill="url(#email-grad)"/>
+                    <path d="M14 20c0-1.1.9-2 2-2h24c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2H16c-1.1 0-2-.9-2-2V20z" fill="rgba(255,255,255,0.15)"/>
+                    <path d="M14 21l14 10 14-10" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M14 36l10-8" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+                    <path d="M42 36l-10-8" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+                    <defs>
+                        <linearGradient id="email-grad" x1="0" y1="0" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#0891B2"/>
+                            <stop offset="1" stop-color="#0E7490"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <div class="int-card__body">
+                <div class="int-card__header">
+                    <h3 class="int-card__title">{{ trans('integrations.email_import.title', default='Email Import') }}</h3>
+                    {% if email_config and email_config.enabled %}
+                    <span class="int-badge int-badge--active">
+                        <span class="int-badge__dot"></span>
+                        {{ trans('common.active', default='Active') }}
+                    </span>
+                    {% else %}
+                    <span class="int-badge int-badge--inactive">{{ trans('common.inactive', default='Inactive') }}</span>
+                    {% endif %}
+                </div>
+                <p class="int-card__desc">{{ trans('integrations.email_import.desc', default='Automatically process invoices sent to a unique email address.') }}</p>
+            </div>
+            <div class="int-card__footer">
+                <span class="int-card__action">
+                    {{ trans('common.configure', default='Configure') }}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14"/>
+                        <path d="M12 5l7 7-7 7"/>
+                    </svg>
+                </span>
+            </div>
+        </a>
+
+        <!-- Microsoft Dynamics 365 Business Central -->
+        <!-- TEMPORARY: Coming Soon label - remove when integration is ready -->
+        <div class="int-card int-card--coming-soon">
+            <div class="int-card__logo int-card__logo--dynamics">
+                <svg viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="56" height="56" rx="12" fill="#002050"/>
+                    <rect x="12" y="12" width="14" height="14" fill="#50E6FF"/>
+                    <rect x="30" y="12" width="14" height="14" fill="#0078D4"/>
+                    <rect x="12" y="30" width="14" height="14" fill="#0078D4"/>
+                    <rect x="30" y="30" width="14" height="14" fill="#50E6FF"/>
+                </svg>
+            </div>
+            <div class="int-card__body">
+                <div class="int-card__header">
+                    <h3 class="int-card__title">Microsoft Dynamics 365</h3>
+                    <span class="int-badge int-badge--inactive">{{ trans('common.not_connected', default='Not Connected') }}</span>
+                </div>
+                <p class="int-card__desc">{{ trans('integrations.dynamics.desc', default='Sync vendors and export invoices to Business Central.') }}</p>
+            </div>
+            <div class="int-card__footer">
+                <span class="int-card__action int-card__action--disabled">
+                    {{ trans('common.configure', default='Configure') }}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14"/>
+                        <path d="M12 5l7 7-7 7"/>
+                    </svg>
+                </span>
+            </div>
+            <!-- TEMPORARY: Coming Soon badge -->
+            <span class="int-coming-soon-badge">Coming Soon</span>
+        </div>
+
+        <!-- Factusol Cloud -->
+        <!-- TEMPORARY: Coming Soon label - remove when integration is ready -->
+        <div class="int-card int-card--coming-soon">
+            <div class="int-card__logo int-card__logo--factusol">
+                <svg viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="56" height="56" rx="12" fill="#1a4f8b"/>
+                    <path d="M14 17h28v4H19v7h21v4H19v10h-5V17z" fill="#ffc107"/>
+                    <circle cx="40" cy="36" r="6" fill="#ffc107" fill-opacity="0.3"/>
+                    <circle cx="40" cy="36" r="3.5" fill="#ffc107"/>
+                </svg>
+            </div>
+            <div class="int-card__body">
+                <div class="int-card__header">
+                    <h3 class="int-card__title">Factusol Cloud</h3>
+                    <span class="int-badge int-badge--inactive">{{ trans('common.not_connected', default='No conectado') }}</span>
+                </div>
+                <p class="int-card__desc">{{ trans('integrations.factusol.desc', default='Sincroniza proveedores y exporta facturas a Factusol.') }}</p>
+            </div>
+            <div class="int-card__footer">
+                <span class="int-card__action int-card__action--disabled">
+                    {{ trans('common.configure', default='Configurar') }}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14"/>
+                        <path d="M12 5l7 7-7 7"/>
+                    </svg>
+                </span>
+            </div>
+            <!-- TEMPORARY: Coming Soon badge -->
+            <span class="int-coming-soon-badge">Coming Soon</span>
+        </div>
+    </div>
+</div>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&display=swap');
+
+.int-page {
+    --int-blue: #2563EB;
+    --int-blue-light: #3B82F6;
+    --int-blue-glow: rgba(37, 99, 235, 0.15);
+    --int-success: #10B981;
+    --int-gray-50: #F8FAFC;
+    --int-gray-100: #F1F5F9;
+    --int-gray-200: #E2E8F0;
+    --int-gray-300: #CBD5E1;
+    --int-gray-400: #94A3B8;
+    --int-gray-500: #64748B;
+    --int-gray-600: #475569;
+    --int-gray-700: #334155;
+    --int-gray-800: #1E293B;
+    --int-gray-900: #0F172A;
+    --int-radius: 12px;
+    --int-radius-lg: 16px;
+    --int-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --int-shadow-lg: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+    --int-shadow-xl: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+    --int-transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+    font-family: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 32px 40px;
+    max-width: 1200px;
+    margin: 0 auto;
+    animation: int-fadeIn 0.5s ease-out;
+}
+
+@keyframes int-fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Header */
+/* ═══════════════════════════════════════════════════════════════ */
+.int-header {
+    margin-bottom: 40px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--int-gray-200);
+}
+
+.int-header__title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--int-gray-900);
+    margin: 0 0 6px;
+    letter-spacing: -0.025em;
+}
+
+.int-header__subtitle {
+    font-size: 1rem;
+    color: var(--int-gray-500);
+    margin: 0;
+    font-weight: 400;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Grid */
+/* ═══════════════════════════════════════════════════════════════ */
+.int-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 24px;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Card */
+/* ═══════════════════════════════════════════════════════════════ */
+.int-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: white;
+    border: 2px solid var(--int-gray-200);
+    border-radius: var(--int-radius-lg);
+    padding: 24px;
+    text-decoration: none;
+    color: inherit;
+    transition: all var(--int-transition);
+    overflow: hidden;
+}
+
+.int-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: transparent;
+    transition: background var(--int-transition);
+}
+
+.int-card:hover {
+    border-color: var(--int-gray-300);
+    box-shadow: var(--int-shadow-lg);
+    transform: translateY(-2px);
+}
+
+.int-card:hover .int-card__action {
+    color: var(--int-blue);
+}
+
+.int-card:hover .int-card__action svg {
+    transform: translateX(4px);
+}
+
+/* Active State - Blue Border */
+.int-card--active {
+    border-color: var(--int-blue);
+    box-shadow: 0 0 0 3px var(--int-blue-glow), var(--int-shadow);
+}
+
+.int-card--active::before {
+    background: linear-gradient(90deg, var(--int-blue) 0%, var(--int-blue-light) 100%);
+}
+
+.int-card--active:hover {
+    border-color: var(--int-blue-light);
+    box-shadow: 0 0 0 4px var(--int-blue-glow), var(--int-shadow-xl);
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Card Logo */
+/* ═══════════════════════════════════════════════════════════════ */
+.int-card__logo {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 20px;
+    border-radius: var(--int-radius);
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: transform var(--int-transition);
+}
+
+.int-card:hover .int-card__logo {
+    transform: scale(1.05);
+}
+
+.int-card__logo svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Card Body */
+/* ═══════════════════════════════════════════════════════════════ */
+.int-card__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.int-card__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.int-card__title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--int-gray-900);
+    margin: 0;
+    letter-spacing: -0.01em;
+}
+
+.int-card__desc {
+    font-size: 0.9375rem;
+    color: var(--int-gray-500);
+    margin: 0;
+    line-height: 1.6;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Badge */
+/* ═══════════════════════════════════════════════════════════════ */
+.int-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.int-badge--active {
+    background: rgba(16, 185, 129, 0.1);
+    color: #059669;
+}
+
+.int-badge--inactive {
+    background: var(--int-gray-100);
+    color: var(--int-gray-500);
+}
+
+.int-badge__dot {
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+    border-radius: 50%;
+    animation: int-pulse 2s ease-in-out infinite;
+}
+
+@keyframes int-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.9); }
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Card Footer */
+/* ═══════════════════════════════════════════════════════════════ */
+.int-card__footer {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--int-gray-100);
+}
+
+.int-card__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--int-gray-600);
+    transition: color var(--int-transition);
+}
+
+.int-card__action svg {
+    transition: transform var(--int-transition);
+}
+
+/* TEMPORARY: Coming Soon styles - remove when integrations are ready */
+.int-card--coming-soon {
+    cursor: not-allowed;
+    opacity: 0.85;
+}
+
+.int-card--coming-soon:hover {
+    transform: none;
+    box-shadow: var(--int-shadow);
+    border-color: var(--int-gray-200);
+}
+
+.int-card--coming-soon:hover .int-card__logo {
+    transform: none;
+}
+
+.int-card__action--disabled {
+    color: var(--int-gray-400);
+    pointer-events: none;
+}
+
+.int-coming-soon-badge {
+    display: block;
+    text-align: center;
+    margin-top: 12px;
+    padding: 6px 12px;
+    background: rgba(220, 38, 38, 0.1);
+    color: #DC2626;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-radius: 6px;
+}
+/* END TEMPORARY Coming Soon styles */
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Responsive */
+/* ═══════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+    .int-page {
+        padding: 24px 20px;
+    }
+
+    .int-header {
+        margin-bottom: 28px;
+        padding-bottom: 20px;
+    }
+
+    .int-header__title {
+        font-size: 1.5rem;
+    }
+
+    .int-header__subtitle {
+        font-size: 0.9375rem;
+    }
+
+    .int-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .int-card {
+        padding: 20px;
+    }
+
+    .int-card__logo {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 16px;
+    }
+
+    .int-card__title {
+        font-size: 1rem;
+    }
+
+    .int-card__desc {
+        font-size: 0.875rem;
+    }
+
+    .int-badge {
+        font-size: 0.6875rem;
+        padding: 3px 8px;
+    }
+}
+
+@media (max-width: 480px) {
+    .int-page {
+        padding: 20px 16px;
+    }
+
+    .int-header__title {
+        font-size: 1.25rem;
+    }
+
+    .int-header__subtitle {
+        font-size: 0.875rem;
+    }
+
+    .int-card {
+        padding: 16px;
+    }
+
+    .int-card__logo {
+        width: 44px;
+        height: 44px;
+        margin-bottom: 14px;
+    }
+
+    .int-card__header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .int-card__title {
+        font-size: 0.9375rem;
+    }
+
+    .int-card__desc {
+        font-size: 0.8125rem;
+    }
+
+    .int-card__footer {
+        margin-top: 16px;
+        padding-top: 12px;
+    }
+
+    .int-card__action {
+        font-size: 0.8125rem;
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    .int-page {
+        --int-gray-50: #1E293B;
+        --int-gray-100: #334155;
+        --int-gray-200: #475569;
+        --int-gray-300: #64748B;
+        --int-gray-400: #94A3B8;
+        --int-gray-500: #CBD5E1;
+        --int-gray-600: #E2E8F0;
+        --int-gray-700: #F1F5F9;
+        --int-gray-800: #F8FAFC;
+        --int-gray-900: #FFFFFF;
+        --int-blue-glow: rgba(59, 130, 246, 0.25);
+    }
+
+    .int-card {
+        background: var(--int-gray-50);
+    }
+
+    .int-badge--inactive {
+        background: var(--int-gray-100);
+    }
+
+    .int-badge--active {
+        background: rgba(16, 185, 129, 0.2);
+    }
+
+    /* TEMPORARY: Coming Soon dark mode - remove when integrations are ready */
+    .int-coming-soon-badge {
+        background: rgba(220, 38, 38, 0.2);
+        color: #F87171;
+    }
+}
+</style>
+{% endblock %}

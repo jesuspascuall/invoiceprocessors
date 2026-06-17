@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% set menu_active = 'profile' %}
+{% block body %}
+  
+  <div class="account-page__header">
+    <h1 class="page-title">{{ account_strings.title }}</h1>
+  </div>
+  <div class="account-layout">
+    <section class="panel account-summary">
+      <h2 class="account-panel__title">{{ account_strings.summary_title or 'Profile data' }}</h2>
+      <ul class="account-summary__list">
+        <li class="account-summary__item">
+          <span class="account-summary__label">{{ account_strings.email }}</span>
+          {% if profile_email %}
+            <span class="account-summary__value">{{ profile_email }}</span>
+          {% else %}
+            <span class="account-summary__value muted">
+              {{ account_strings.email_unavailable or "We couldn't load your email address" }}
+            </span>
+          {% endif %}
+        </li>
+        <li class="account-summary__item">
+          <span class="account-summary__label">{{ account_strings.language_label or 'Preferred language' }}</span>
+          <span class="account-summary__badge">{{ language_label }}</span>
+        </li>
+        <li class="account-summary__item">
+          <span class="account-summary__label">{{ account_strings.plan_label or 'Current plan' }}</span>
+          <span class="account-summary__badge">{{ plan_name }}</span>
+        </li>
+      </ul>
+    </section>
+    <div class="account-forms">
+      <section class="panel">
+        <h2 class="account-panel__title">{{ account_strings.change_password }}</h2>
+        <p class="account-panel__description">
+          {{ account_strings.change_password_description or 'Update your password to keep your account secure.' }}
+        </p>
+        {% if change_errors %}
+          <div class="form-errors" role="alert">
+            <ul>
+              {% for error in change_errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+        <form method="post" class="form-grid" autocomplete="off" novalidate>
+          <input type="hidden" name="action" value="change_password">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-field">
+            <label for="current_password">{{ account_strings.current_password }}</label>
+            <div class="password-field">
+              <input id="current_password" type="password" name="current_password" required spellcheck="false" autocomplete="current-password">
+              <button
+                type="button"
+                class="password-eye"
+                data-password-toggle="current_password"
+                aria-label="{{ account_strings.show_password or trans('account.show_password', default='Show password') }}"
+              >
+                <svg class="eye-visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5s8.1 2.8 10.5 7.5c-2.4 4.7-6.1 7.5-10.5 7.5S4.9 17.7 2.5 13z"/>
+                  <circle cx="13" cy="13" r="3.2"/>
+                  <circle cx="13" cy="13" r="1" fill="currentColor" stroke="none"/>
+                </svg>
+                <svg class="eye-hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5 1.8 0 3.5.4 5.1 1.2"/>
+                  <path d="M23.5 13c-2.4 4.7-6.1 7.5-10.5 7.5-1.7 0-3.3-.4-4.8-1.1"/>
+                  <path d="M4 4l18 18"/>
+                  <path d="M15.6 10.4a3.2 3.2 0 0 1-4.5 4.5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <small class="muted-small">
+            {{ account_strings.password_requirements or 'Password must be at least 8 characters long and can include lowercase letters, uppercase letters, numbers, and special characters.' }}
+          </small>
+          <div class="form-field">
+            <label for="new_password">{{ account_strings.new_password }}</label>
+            <div class="password-field">
+              <input id="new_password" type="password" name="new_password" required minlength="8" autocomplete="new-password">
+              <button
+                type="button"
+                class="password-eye"
+                data-password-toggle="new_password"
+                aria-label="{{ account_strings.show_password or trans('account.show_password', default='Show password') }}"
+              >
+                <svg class="eye-visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5s8.1 2.8 10.5 7.5c-2.4 4.7-6.1 7.5-10.5 7.5S4.9 17.7 2.5 13z"/>
+                  <circle cx="13" cy="13" r="3.2"/>
+                  <circle cx="13" cy="13" r="1" fill="currentColor" stroke="none"/>
+                </svg>
+                <svg class="eye-hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5 1.8 0 3.5.4 5.1 1.2"/>
+                  <path d="M23.5 13c-2.4 4.7-6.1 7.5-10.5 7.5-1.7 0-3.3-.4-4.8-1.1"/>
+                  <path d="M4 4l18 18"/>
+                  <path d="M15.6 10.4a3.2 3.2 0 0 1-4.5 4.5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="confirm_password">{{ account_strings.confirm_password }}</label>
+            <div class="password-field">
+              <input id="confirm_password" type="password" name="confirm_password" required autocomplete="new-password">
+              <button
+                type="button"
+                class="password-eye"
+                data-password-toggle="confirm_password"
+                aria-label="{{ account_strings.show_password or trans('account.show_password', default='Show password') }}"
+              >
+                <svg class="eye-visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5s8.1 2.8 10.5 7.5c-2.4 4.7-6.1 7.5-10.5 7.5S4.9 17.7 2.5 13z"/>
+                  <circle cx="13" cy="13" r="3.2"/>
+                  <circle cx="13" cy="13" r="1" fill="currentColor" stroke="none"/>
+                </svg>
+                <svg class="eye-hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 13c2.4-4.7 6.1-7.5 10.5-7.5 1.8 0 3.5.4 5.1 1.2"/>
+                  <path d="M23.5 13c-2.4 4.7-6.1 7.5-10.5 7.5-1.7 0-3.3-.4-4.8-1.1"/>
+                  <path d="M4 4l18 18"/>
+                  <path d="M15.6 10.4a3.2 3.2 0 0 1-4.5 4.5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div>
+            <button class="btn primary" type="submit">{{ account_strings.change_password }}</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel">
+        <h2 class="account-panel__title">{{ account_strings.recover_password }}</h2>
+        <p class="account-panel__description">
+          {{ account_strings.recover_description }}
+        </p>
+        {% if recover_error %}
+          <div class="form-errors" role="alert">
+            {{ recover_error }}
+          </div>
+        {% endif %}
+        <form method="post" class="recover-footer">
+          <input type="hidden" name="action" value="recover_password">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn primary" type="submit">{{ account_strings.recover_password }}</button>
+        </form>
+      </section>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const toggleLabels = {
+        show: {{ (account_strings.show_password or trans('account.show_password', default='Show password')) | tojson }},
+        hide: {{ (account_strings.hide_password or trans('account.hide_password', default='Hide password')) | tojson }},
+      };
+      document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+        const targetId = button.getAttribute('data-password-toggle');
+        if (!targetId) {
+          return;
+        }
+        const input = document.getElementById(targetId);
+        if (!input) {
+          return;
+        }
+        button.addEventListener('click', () => {
+          const nextType = input.type === 'password' ? 'text' : 'password';
+          input.type = nextType;
+          const isVisible = nextType === 'text';
+          button.classList.toggle('is-visible', isVisible);
+          button.setAttribute('aria-label', isVisible ? toggleLabels.hide : toggleLabels.show);
+        });
+      });
+    })();
+  </script>
+{% endblock %}

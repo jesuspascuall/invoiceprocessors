@@ -1,0 +1,4 @@
+# Workers: 1 por defecto (seguro sin Redis), aumentar con WEB_CONCURRENCY cuando REDIS_URL esté configurado
+# Ejemplo: WEB_CONCURRENCY=4 cuando tengas Redis configurado
+web: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers ${WEB_CONCURRENCY:-1} --threads 2 --timeout 180 --worker-class gthread --max-requests 1000 --max-requests-jitter 50
+worker: celery -A make_celery.celery_app worker -Q manual_queue,email_queue,celery --loglevel=info --concurrency=4

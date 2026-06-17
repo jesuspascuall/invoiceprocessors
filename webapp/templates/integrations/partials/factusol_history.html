@@ -1,0 +1,145 @@
+{% if sync_history %}
+<div class="history-table-container">
+    <table class="history-table">
+        <thead>
+            <tr>
+                <th>{{ trans('common.type', default='Tipo') }}</th>
+                <th>{{ trans('common.status', default='Estado') }}</th>
+                <th>{{ trans('common.processed', default='Procesados') }}</th>
+                <th>{{ trans('common.date', default='Fecha') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sync in sync_history %}
+            <tr>
+                <td>
+                    {% if sync.sync_type == 'manual' %}
+                    <span class="sync-type manual">Manual</span>
+                    {% elif sync.sync_type == 'cron' %}
+                    <span class="sync-type cron">Programado</span>
+                    {% elif sync.sync_type == 'reconciliation' %}
+                    <span class="sync-type reconciliation">Reconciliacion</span>
+                    {% else %}
+                    <span class="sync-type">{{ sync.sync_type }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if sync.status == 'completed' %}
+                    <span class="status-badge success">Completado</span>
+                    {% elif sync.status == 'partial' %}
+                    <span class="status-badge warning">Parcial</span>
+                    {% elif sync.status == 'failed' %}
+                    <span class="status-badge error">Error</span>
+                    {% elif sync.status == 'started' %}
+                    <span class="status-badge processing">En proceso</span>
+                    {% else %}
+                    <span class="status-badge">{{ sync.status }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ sync.items_succeeded or 0 }}/{{ sync.items_processed or 0 }}</td>
+                <td>{{ sync.started_at }}</td>
+            </tr>
+            {% if sync.error_message %}
+            <tr class="error-row">
+                <td colspan="4">
+                    <span class="error-message">{{ sync.error_message }}</span>
+                </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="empty-state">{{ trans('integrations.factusol.no_history', default='No hay historial de sincronizacion') }}</p>
+{% endif %}
+
+<style>
+.history-table-container {
+    overflow-x: auto;
+}
+
+.history-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.history-table th,
+.history-table td {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color, #dee2e6);
+}
+
+.history-table th {
+    font-weight: 600;
+    background: var(--bg-secondary, #f8f9fa);
+}
+
+.sync-type {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.sync-type.manual {
+    background: #e3f2fd;
+    color: #1565c0;
+}
+
+.sync-type.cron {
+    background: #f3e5f5;
+    color: #7b1fa2;
+}
+
+.sync-type.reconciliation {
+    background: #fff3e0;
+    color: #ef6c00;
+}
+
+.status-badge {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.status-badge.success {
+    background: #e8f5e9;
+    color: #2e7d32;
+}
+
+.status-badge.warning {
+    background: #fff3e0;
+    color: #ef6c00;
+}
+
+.status-badge.error {
+    background: #ffebee;
+    color: #c62828;
+}
+
+.status-badge.processing {
+    background: #e3f2fd;
+    color: #1565c0;
+}
+
+.error-row {
+    background: #fff5f5;
+}
+
+.error-message {
+    font-size: 0.875rem;
+    color: #c62828;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2rem;
+    color: var(--text-muted, #6c757d);
+}
+</style>

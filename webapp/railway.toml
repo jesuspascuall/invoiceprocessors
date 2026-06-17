@@ -1,0 +1,10 @@
+[build]
+builder = "nixpacks"
+
+[deploy]
+# Use start.sh script which detects SERVICE_TYPE environment variable
+# Set SERVICE_TYPE=web for web server (default)
+# Set SERVICE_TYPE=worker for Celery worker
+startCommand = "chmod +x start.sh && ./start.sh"
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 10

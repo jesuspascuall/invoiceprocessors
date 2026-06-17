@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% set menu_active = 'profile' %}
+{% block body %}
+  
+  <div class="feedback-page">
+    <header class="feedback-page__header">
+      <h1 class="page-title">{{ feedback_strings.title }}</h1>
+      <p class="feedback-page__description">
+        {{ feedback_strings.description or 'Share ideas, improvements, or issues so we can prioritize our roadmap.' }}
+      </p>
+    </header>
+    <section class="panel">
+      <h2>{{ feedback_strings.suggestion_label }}</h2>
+      {% if form_errors %}
+        <div class="feedback-errors" role="alert">
+          <ul>
+            {% for error in form_errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+      <form method="post" class="feedback-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="suggestion-text" class="sr-only">{{ feedback_strings.suggestion_label }}</label>
+        <textarea
+          id="suggestion-text"
+          name="suggestion"
+          class="feedback-textarea"
+          maxlength="{{ max_length }}"
+          placeholder="{{ feedback_strings.placeholder }}"
+          aria-describedby="suggestion-counter"
+          required
+        >{{ form_value }}</textarea>
+        <div id="suggestion-counter" class="feedback-counter" aria-live="polite">
+          {{ (form_value or '')|length }} / {{ max_length }}
+        </div>
+        <div>
+          <button class="btn primary" type="submit">{{ feedback_strings.submit }}</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel contact-section">
+      <h2>{{ feedback_strings.contact_title }}</h2>
+      <p class="contact-description">
+        {{ feedback_strings.contact_description or 'Need help or have questions? Reach out to us directly.' }}
+      </p>
+      <div class="contact-info">
+        <div class="contact-item">
+          <span class="contact-label">{{ feedback_strings.contact_email_label or 'Email' }}:</span>
+          <a href="mailto:invoiceprocessors@gmail.com" class="contact-value">invoiceprocessors@gmail.com</a>
+        </div>
+        <div class="contact-item">
+          <span class="contact-label">{{ feedback_strings.contact_phone_label or 'Phone' }}:</span>
+          <a href="tel:+34744451433" class="contact-value">+34 744 451 433</a>
+        </div>
+      </div>
+    </section>
+    <section class="feedback-history">
+      <h2>{{ feedback_strings.history_title }}</h2>
+      {% if history %}
+        <div class="feedback-history__list" role="list">
+          {% for entry in history %}
+            <article class="feedback-item" role="listitem">
+              <div class="feedback-item__meta">
+                <span>{{ feedback_strings.date }}: {{ entry.created_label }}</span>
+                <span class="feedback-status feedback-status--{{ entry.status }}">
+                  {{ entry.status_label }}
+                </span>
+              </div>
+              <div class="feedback-item__text">
+                {{ entry.text | e | replace('\n', '<br>') | safe }}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="feedback-empty">
+          {{ feedback_strings.no_history }}
+        </div>
+      {% endif %}
+    </section>
+  </div>
+  <script>
+    (function () {
+      const textarea = document.getElementById('suggestion-text');
+      const counter = document.getElementById('suggestion-counter');
+      if (!textarea || !counter) return;
+      const max = parseInt(textarea.getAttribute('maxlength') || '2000', 10);
+      const update = () => {
+        const length = textarea.value.length;
+        counter.textContent = `${length} / ${max}`;
+      };
+      textarea.addEventListener('input', update);
+      update();
+    })();
+  </script>
+{% endblock %}

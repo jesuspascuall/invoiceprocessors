@@ -1,0 +1,704 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="content-header">
+    <div class="content-title">
+        <div class="breadcrumb">
+            <a href="{{ url_for('integrations.index', mailbox_id=mailbox.id) }}">
+                {{ trans('menu.integrations', default='Integrations') }}
+            </a>
+            <span>/</span>
+            <a href="{{ url_for('dynamics.dynamics_index', mailbox_id=mailbox.id) }}">
+                Microsoft Dynamics 365
+            </a>
+            <span>/</span>
+            <span>{{ trans('integrations.dynamics.field_mapping', default='Field Mapping') }}</span>
+        </div>
+        <h1>{{ trans('integrations.dynamics.field_mapping', default='Field Mapping') }}</h1>
+        <p class="text-muted">{{ trans('integrations.dynamics.field_mapping_desc', default='Map custom fields from your invoices to Business Central fields') }}</p>
+    </div>
+</div>
+
+<div class="dynamics-container">
+    <!-- BC Fields Status Card -->
+    <div class="dynamics-card">
+        <div class="card-header">
+            <h2>{{ trans('integrations.dynamics.bc_fields', default='Business Central Fields') }}</h2>
+            <button id="refresh-fields-btn" class="button secondary small">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                    <path d="M16 16h5v5"/>
+                </svg>
+                {{ trans('common.refresh', default='Refresh') }}
+            </button>
+        </div>
+
+        <div class="card-body">
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-value">{{ field_stats.total or 0 }}</span>
+                    <span class="stat-label">{{ trans('integrations.dynamics.total_fields', default='Total Fields') }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value">{{ field_stats.custom or 0 }}</span>
+                    <span class="stat-label">{{ trans('integrations.dynamics.custom_fields', default='Custom Fields') }}</span>
+                </div>
+            </div>
+
+            {% if field_stats.last_fetched_at %}
+            <p class="text-muted small">
+                {{ trans('integrations.dynamics.last_updated', default='Last updated') }}: {{ field_stats.last_fetched_at }}
+            </p>
+            {% endif %}
+
+            <div class="info-notice">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="16" x2="12" y2="12"/>
+                    <line x1="12" y1="8" x2="12.01" y2="8"/>
+                </svg>
+                <p>{{ trans('integrations.dynamics.custom_fields_notice', default='Custom fields in Business Central require an AL extension. Only fields exposed by your API will appear here.') }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Invoice Header Mappings -->
+    <div class="dynamics-card">
+        <div class="card-header">
+            <h2>{{ trans('integrations.dynamics.invoice_mappings', default='Invoice Field Mappings') }}</h2>
+            <button id="add-invoice-mapping-btn" class="button primary small">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                {{ trans('common.add', default='Add') }}
+            </button>
+        </div>
+
+        <div class="card-body">
+            <p class="text-muted">{{ trans('integrations.dynamics.invoice_mappings_desc', default='Map custom fields from invoice headers to Purchase Invoice fields.') }}</p>
+
+            <div id="invoice-mappings-list" class="mappings-list">
+                {% for mapping in mappings if mapping.source_entity == 'invoice' %}
+                <div class="mapping-row" data-id="{{ mapping.id }}">
+                    <div class="mapping-fields">
+                        <span class="field-chip source">{{ mapping.source_field }}</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                            <polyline points="12 5 19 12 12 19"/>
+                        </svg>
+                        <span class="field-chip target">{{ mapping.target_field }}</span>
+                    </div>
+                    <div class="mapping-actions">
+                        <label class="toggle-switch small">
+                            <input type="checkbox" class="mapping-toggle" data-id="{{ mapping.id }}" {% if mapping.enabled %}checked{% endif %}>
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <button class="button icon-only delete-mapping" data-id="{{ mapping.id }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                {% else %}
+                <p class="empty-state">{{ trans('integrations.dynamics.no_invoice_mappings', default='No invoice mappings configured yet.') }}</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Invoice Line Mappings -->
+    <div class="dynamics-card">
+        <div class="card-header">
+            <h2>{{ trans('integrations.dynamics.line_mappings', default='Line Item Mappings') }}</h2>
+            <button id="add-line-mapping-btn" class="button primary small">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                {{ trans('common.add', default='Add') }}
+            </button>
+        </div>
+
+        <div class="card-body">
+            <p class="text-muted">{{ trans('integrations.dynamics.line_mappings_desc', default='Map custom fields from invoice items to Purchase Invoice Line fields.') }}</p>
+
+            <div id="line-mappings-list" class="mappings-list">
+                {% for mapping in mappings if mapping.source_entity == 'invoice_item' %}
+                <div class="mapping-row" data-id="{{ mapping.id }}">
+                    <div class="mapping-fields">
+                        <span class="field-chip source">{{ mapping.source_field }}</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                            <polyline points="12 5 19 12 12 19"/>
+                        </svg>
+                        <span class="field-chip target">{{ mapping.target_field }}</span>
+                    </div>
+                    <div class="mapping-actions">
+                        <label class="toggle-switch small">
+                            <input type="checkbox" class="mapping-toggle" data-id="{{ mapping.id }}" {% if mapping.enabled %}checked{% endif %}>
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <button class="button icon-only delete-mapping" data-id="{{ mapping.id }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                {% else %}
+                <p class="empty-state">{{ trans('integrations.dynamics.no_line_mappings', default='No line item mappings configured yet.') }}</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Mapping Modal -->
+<div id="add-mapping-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modal-title">{{ trans('integrations.dynamics.add_mapping', default='Add Field Mapping') }}</h3>
+            <button class="close-modal">&times;</button>
+        </div>
+        <form id="add-mapping-form">
+            <div class="form-group">
+                <label for="source-field">{{ trans('integrations.dynamics.source_field', default='Source Field (from custom fields)') }}</label>
+                <select id="source-field" name="source_field" required>
+                    <option value="">{{ trans('common.select', default='Select...') }}</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="target-field">{{ trans('integrations.dynamics.target_field', default='Target Field (in Business Central)') }}</label>
+                <select id="target-field" name="target_field" required>
+                    <option value="">{{ trans('common.select', default='Select...') }}</option>
+                </select>
+            </div>
+            <input type="hidden" id="source-entity" name="source_entity" value="">
+            <input type="hidden" id="target-entity" name="target_entity" value="">
+            <div class="modal-actions">
+                <button type="button" class="button secondary close-modal">{{ trans('common.cancel', default='Cancel') }}</button>
+                <button type="submit" class="button primary">{{ trans('common.save', default='Save') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .dynamics-container {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        max-width: 800px;
+    }
+
+    .dynamics-card {
+        background: var(--bg-surface, #fff);
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .card-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .card-header h2 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .card-body {
+        padding: 20px;
+    }
+
+    .breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 0.875rem;
+    }
+
+    .breadcrumb a {
+        color: var(--primary-color, #0f172a);
+        text-decoration: none;
+    }
+
+    .breadcrumb a:hover {
+        text-decoration: underline;
+    }
+
+    .breadcrumb span {
+        color: var(--text-muted, #64748b);
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 20px;
+        margin-bottom: 16px;
+    }
+
+    .stat-item {
+        text-align: center;
+    }
+
+    .stat-value {
+        display: block;
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--primary-color, #0f172a);
+    }
+
+    .stat-label {
+        color: var(--text-muted, #64748b);
+        font-size: 0.875rem;
+    }
+
+    .info-notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--bg-info, #f0f9ff);
+        border-radius: 6px;
+        margin-top: 16px;
+    }
+
+    .info-notice svg {
+        flex-shrink: 0;
+        color: var(--info-color, #0284c7);
+    }
+
+    .info-notice p {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--text-color, #334155);
+    }
+
+    .mappings-list {
+        margin-top: 16px;
+    }
+
+    .mapping-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 16px;
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 6px;
+        margin-bottom: 8px;
+    }
+
+    .mapping-fields {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .field-chip {
+        padding: 4px 12px;
+        border-radius: 4px;
+        font-size: 0.875rem;
+        font-family: monospace;
+    }
+
+    .field-chip.source {
+        background: var(--bg-primary-light, #e0f2fe);
+        color: var(--primary-color, #0284c7);
+    }
+
+    .field-chip.target {
+        background: var(--bg-success-light, #dcfce7);
+        color: var(--success-color, #16a34a);
+    }
+
+    .mapping-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .empty-state {
+        color: var(--text-muted, #64748b);
+        text-align: center;
+        padding: 20px;
+    }
+
+    /* Toggle Switch Styles */
+    .toggle-switch {
+        position: relative;
+        display: inline-block;
+        width: 44px;
+        height: 24px;
+    }
+
+    .toggle-switch.small {
+        width: 36px;
+        height: 20px;
+    }
+
+    .toggle-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+
+    .toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #ccc;
+        transition: 0.3s;
+        border-radius: 24px;
+    }
+
+    .toggle-slider:before {
+        position: absolute;
+        content: "";
+        height: 18px;
+        width: 18px;
+        left: 3px;
+        bottom: 3px;
+        background-color: white;
+        transition: 0.3s;
+        border-radius: 50%;
+    }
+
+    .toggle-switch.small .toggle-slider:before {
+        height: 14px;
+        width: 14px;
+    }
+
+    input:checked + .toggle-slider {
+        background-color: var(--primary-color, #0284c7);
+    }
+
+    input:checked + .toggle-slider:before {
+        transform: translateX(20px);
+    }
+
+    .toggle-switch.small input:checked + .toggle-slider:before {
+        transform: translateX(16px);
+    }
+
+    /* Button Styles */
+    .button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+    }
+
+    .button.small {
+        padding: 6px 12px;
+        font-size: 0.8125rem;
+    }
+
+    .button.primary {
+        background: var(--primary-color, #0284c7);
+        color: white;
+    }
+
+    .button.secondary {
+        background: var(--bg-secondary, #f1f5f9);
+        color: var(--text-color, #334155);
+    }
+
+    .button.icon-only {
+        padding: 6px;
+        background: transparent;
+        color: var(--text-muted, #64748b);
+    }
+
+    .button.icon-only:hover {
+        color: var(--danger-color, #dc2626);
+    }
+
+    /* Modal Styles */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        align-items: center;
+        justify-content: center;
+    }
+
+    .modal.show {
+        display: flex;
+    }
+
+    .modal-content {
+        background: var(--bg-surface, #fff);
+        border-radius: 8px;
+        width: 100%;
+        max-width: 500px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+    }
+
+    .modal-header h3 {
+        margin: 0;
+        font-size: 1.125rem;
+    }
+
+    .close-modal {
+        background: none;
+        border: none;
+        font-size: 1.5rem;
+        cursor: pointer;
+        color: var(--text-muted, #64748b);
+    }
+
+    .modal form {
+        padding: 20px;
+    }
+
+    .form-group {
+        margin-bottom: 16px;
+    }
+
+    .form-group label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 500;
+        font-size: 0.875rem;
+    }
+
+    .form-group select {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 6px;
+        font-size: 0.875rem;
+    }
+
+    .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: 20px;
+    }
+</style>
+
+<script>
+(function() {
+    const mailboxId = '{{ mailbox.id }}';
+    const csrfToken = '{{ csrf_token() }}';
+    const baseUrl = `/mailbox/${mailboxId}/integrations/dynamics`;
+
+    // Source fields from server
+    const sourceFields = {
+        invoice: {{ source_fields.invoice | tojson }},
+        invoice_item: {{ source_fields.invoice_item | tojson }}
+    };
+
+    // BC fields from server
+    const bcFields = {{ bc_fields | tojson }};
+
+    // Modal handling
+    const modal = document.getElementById('add-mapping-modal');
+    const form = document.getElementById('add-mapping-form');
+    const sourceSelect = document.getElementById('source-field');
+    const targetSelect = document.getElementById('target-field');
+    const sourceEntityInput = document.getElementById('source-entity');
+    const targetEntityInput = document.getElementById('target-entity');
+
+    function openModal(sourceEntity, targetEntity) {
+        sourceEntityInput.value = sourceEntity;
+        targetEntityInput.value = targetEntity;
+
+        // Populate source fields
+        sourceSelect.innerHTML = '<option value="">Select...</option>';
+        const sources = sourceFields[sourceEntity] || [];
+        sources.forEach(field => {
+            sourceSelect.innerHTML += `<option value="${field}">${field}</option>`;
+        });
+
+        // Populate target fields
+        targetSelect.innerHTML = '<option value="">Select...</option>';
+        const targets = bcFields.filter(f => f.entity_type === targetEntity);
+        targets.forEach(field => {
+            const suffix = field.is_standard ? '' : ' (custom)';
+            targetSelect.innerHTML += `<option value="${field.field_name}">${field.field_name}${suffix}</option>`;
+        });
+
+        modal.classList.add('show');
+    }
+
+    function closeModal() {
+        modal.classList.remove('show');
+        form.reset();
+    }
+
+    // Add mapping buttons
+    document.getElementById('add-invoice-mapping-btn').addEventListener('click', () => {
+        openModal('invoice', 'purchaseInvoice');
+    });
+
+    document.getElementById('add-line-mapping-btn').addEventListener('click', () => {
+        openModal('invoice_item', 'purchaseInvoiceLine');
+    });
+
+    // Close modal buttons
+    document.querySelectorAll('.close-modal').forEach(btn => {
+        btn.addEventListener('click', closeModal);
+    });
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    // Form submission
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const data = {
+            source_entity: sourceEntityInput.value,
+            source_field: sourceSelect.value,
+            target_entity: targetEntityInput.value,
+            target_field: targetSelect.value
+        };
+
+        try {
+            const response = await fetch(`${baseUrl}/field-mapping`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.success) {
+                location.reload();
+            } else {
+                alert(result.error || 'Failed to create mapping');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('An error occurred');
+        }
+    });
+
+    // Toggle mapping enabled/disabled
+    document.querySelectorAll('.mapping-toggle').forEach(toggle => {
+        toggle.addEventListener('change', async (e) => {
+            const mappingId = e.target.dataset.id;
+            const enabled = e.target.checked;
+
+            try {
+                const response = await fetch(`${baseUrl}/field-mapping/${mappingId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
+                    },
+                    body: JSON.stringify({ enabled })
+                });
+
+                if (!response.ok) {
+                    e.target.checked = !enabled;
+                    alert('Failed to update mapping');
+                }
+            } catch (error) {
+                e.target.checked = !enabled;
+                console.error('Error:', error);
+            }
+        });
+    });
+
+    // Delete mapping
+    document.querySelectorAll('.delete-mapping').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const mappingId = btn.dataset.id;
+
+            if (!confirm('Delete this mapping?')) return;
+
+            try {
+                const response = await fetch(`${baseUrl}/field-mapping/${mappingId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-Token': csrfToken
+                    }
+                });
+
+                if (response.ok) {
+                    btn.closest('.mapping-row').remove();
+                } else {
+                    alert('Failed to delete mapping');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('An error occurred');
+            }
+        });
+    });
+
+    // Refresh fields button
+    document.getElementById('refresh-fields-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('refresh-fields-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Refreshing...';
+
+        try {
+            const response = await fetch(`${baseUrl}/refresh-fields`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-Token': csrfToken
+                }
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.success) {
+                location.reload();
+            } else {
+                alert(result.error || 'Failed to refresh fields');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('An error occurred');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> Refresh';
+        }
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="content-header">
+    <div class="content-title">
+        <div class="breadcrumb">
+            <a href="{{ url_for('integrations.index', mailbox_id=mailbox.id) }}">
+                {{ trans('menu.integrations', default='Integrations') }}
+            </a>
+            <span>/</span>
+            <a href="{{ url_for('dynamics.dynamics_index', mailbox_id=mailbox.id) }}">
+                Microsoft Dynamics 365
+            </a>
+            <span>/</span>
+            <span>{{ trans('integrations.dynamics.select_company', default='Select Company') }}</span>
+        </div>
+        <h1>{{ trans('integrations.dynamics.select_company', default='Select Company') }}</h1>
+        <p class="text-muted">{{ trans('integrations.dynamics.select_company_desc', default='Choose which Business Central company to connect') }}</p>
+    </div>
+</div>
+
+<div class="dynamics-container">
+    <div class="dynamics-card">
+        <div class="card-header">
+            <h2>{{ trans('integrations.dynamics.available_companies', default='Available Companies') }}</h2>
+        </div>
+
+        <div class="card-body">
+            {% if companies %}
+            <form id="company-form" class="company-list">
+                {% for company in companies %}
+                <label class="company-option">
+                    <input type="radio" name="company_id" value="{{ company.id }}" data-name="{{ company.name }}">
+                    <div class="company-info">
+                        <span class="company-name">{{ company.name }}</span>
+                        {% if company.displayName and company.displayName != company.name %}
+                        <span class="company-display-name">{{ company.displayName }}</span>
+                        {% endif %}
+                    </div>
+                    <svg class="check-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                </label>
+                {% endfor %}
+
+                <div class="form-actions">
+                    <a href="{{ url_for('dynamics.dynamics_index', mailbox_id=mailbox.id) }}" class="button secondary">
+                        {{ trans('common.cancel', default='Cancel') }}
+                    </a>
+                    <button type="submit" class="button primary" disabled>
+                        {{ trans('common.continue', default='Continue') }}
+                    </button>
+                </div>
+            </form>
+            {% else %}
+            <div class="empty-state">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="2" y="3" width="20" height="14" rx="2"/>
+                    <line x1="8" y1="21" x2="16" y2="21"/>
+                    <line x1="12" y1="17" x2="12" y2="21"/>
+                </svg>
+                <h3>{{ trans('integrations.dynamics.no_companies', default='No Companies Found') }}</h3>
+                <p>{{ trans('integrations.dynamics.no_companies_desc', default='Could not retrieve companies from Business Central. Make sure you have access to at least one company.') }}</p>
+                <div class="empty-actions">
+                    <button id="refresh-companies" class="button secondary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                            <path d="M3 3v5h5"/>
+                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                            <path d="M16 16h5v5"/>
+                        </svg>
+                        {{ trans('common.refresh', default='Refresh') }}
+                    </button>
+                    <a href="{{ url_for('dynamics.dynamics_index', mailbox_id=mailbox.id) }}" class="button secondary">
+                        {{ trans('common.go_back', default='Go Back') }}
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+    .dynamics-container {
+        padding: 20px;
+        max-width: 600px;
+    }
+
+    .dynamics-card {
+        background: var(--bg-surface, #fff);
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .card-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+    }
+
+    .card-header h2 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .card-body {
+        padding: 20px;
+    }
+
+    .breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 0.875rem;
+    }
+
+    .breadcrumb a {
+        color: var(--primary-color, #0f172a);
+        text-decoration: none;
+    }
+
+    .breadcrumb a:hover {
+        text-decoration: underline;
+    }
+
+    .breadcrumb span {
+        color: var(--text-muted, #64748b);
+    }
+
+    .company-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .company-option {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        border: 2px solid var(--border-color, #e2e8f0);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: border-color 0.2s, background 0.2s;
+    }
+
+    .company-option:hover {
+        border-color: var(--primary-color, #0f172a);
+        background: var(--bg-subtle, #f8fafc);
+    }
+
+    .company-option input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .company-option input:checked + .company-info {
+        font-weight: 500;
+    }
+
+    .company-option input:checked ~ .check-icon {
+        display: block;
+    }
+
+    .company-option:has(input:checked) {
+        border-color: var(--primary-color, #0f172a);
+        background: var(--bg-subtle, #f8fafc);
+    }
+
+    .company-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .company-name {
+        font-weight: 500;
+    }
+
+    .company-display-name {
+        font-size: 0.8rem;
+        color: var(--text-muted, #64748b);
+    }
+
+    .check-icon {
+        display: none;
+        color: var(--primary-color, #0f172a);
+    }
+
+    .form-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border-color, #e2e8f0);
+    }
+
+    .button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        border: none;
+        text-decoration: none;
+        transition: background 0.2s, opacity 0.2s;
+    }
+
+    .button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .button.primary {
+        background: var(--primary-color, #0f172a);
+        color: #fff;
+    }
+
+    .button.primary:hover:not(:disabled) {
+        background: var(--primary-hover, #1e293b);
+    }
+
+    .button.secondary {
+        background: var(--bg-subtle, #f1f5f9);
+        color: var(--text-color, #0f172a);
+    }
+
+    .button.secondary:hover {
+        background: var(--border-color, #e2e8f0);
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 40px 20px;
+    }
+
+    .empty-state svg {
+        color: var(--text-muted, #64748b);
+        margin-bottom: 16px;
+    }
+
+    .empty-state h3 {
+        margin: 0 0 8px;
+        font-size: 1.1rem;
+    }
+
+    .empty-state p {
+        margin: 0 0 24px;
+        color: var(--text-muted, #64748b);
+        font-size: 0.9rem;
+    }
+
+    .empty-actions {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = '{{ csrf_token() }}';
+    const mailboxId = '{{ mailbox.id }}';
+    const form = document.getElementById('company-form');
+    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+
+    // Enable submit button when a company is selected
+    if (form) {
+        const radios = form.querySelectorAll('input[name="company_id"]');
+        radios.forEach(radio => {
+            radio.addEventListener('change', function() {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+            });
+        });
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const selected = form.querySelector('input[name="company_id"]:checked');
+            if (!selected) return;
+
+            const companyId = selected.value;
+            const companyName = selected.dataset.name;
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner"></span> Saving...';
+            }
+
+            fetch(`/mailbox/${mailboxId}/integrations/dynamics/select-company`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken
+                },
+                body: JSON.stringify({
+                    company_id: companyId,
+                    company_name: companyName
+                })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    window.location.href = `/mailbox/${mailboxId}/integrations/dynamics`;
+                } else {
+                    alert('Error: ' + (result.error || 'Unknown error'));
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '{{ trans("common.continue", default="Continue") }}';
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '{{ trans("common.continue", default="Continue") }}';
+                }
+            });
+        });
+    }
+
+    // Refresh companies button
+    const refreshBtn = document.getElementById('refresh-companies');
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', function() {
+            window.location.reload();
+        });
+    }
+});
+</script>
+{% endblock %}

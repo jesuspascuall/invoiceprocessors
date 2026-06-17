@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% set menu_active = 'profile' %}
+{% block body %}
+<style>
+  .success-container{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;gap:20px}
+  .success-icon{width:80px;height:80px;border-radius:50%;background:#dcfce7;display:flex;align-items:center;justify-content:center}
+  .success-icon svg{width:48px;height:48px;color:#16a34a}
+  .success-title{font-size:2rem;font-weight:700;margin:0}
+  .success-message{color:var(--muted);font-size:1.1rem;max-width:500px;margin:0}
+  .success-actions{display:flex;gap:12px;margin-top:20px}
+</style>
+
+<div class="success-container">
+  <div class="success-icon">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+  </div>
+
+  <h1 class="success-title">{{ stripe_strings.payment_success or 'Payment completed successfully' }}</h1>
+
+  <p class="success-message">
+    {{ stripe_strings.payment_success_description or 'Your subscription has been updated successfully. Enjoy the benefits of your new plan.' }}
+  </p>
+
+  <div class="success-actions">
+    <a href="{{ url_for('profile.subscription') }}" class="btn btn--primary">{{ subscription_strings.view_subscription or 'View my subscription' }}</a>
+    <a href="{{ url_for('mailbox.mailbox') }}" class="btn btn--secondary">{{ stripe_strings.back_to_mailbox or mailbox_strings.back_to_mailbox or 'Return to mailbox' }}</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,1170 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="dynamics-page">
+    <!-- Breadcrumb Navigation -->
+    <nav class="dynamics-nav" aria-label="Breadcrumb">
+        <a href="{{ url_for('integrations.index', mailbox_id=mailbox.id) }}" class="dynamics-nav__link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 18l-6-6 6-6"/>
+            </svg>
+            {{ trans('menu.integrations', default='Integrations') }}
+        </a>
+    </nav>
+
+    {% if not status.connected %}
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- ONBOARDING STATE - Not Connected -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="dynamics-onboarding">
+        <div class="dynamics-hero">
+            <!-- Microsoft Dynamics Logo -->
+            <div class="dynamics-hero__logo">
+                <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="96" height="96" rx="12" fill="#002050"/>
+                    <path d="M20 20h26v26H20V20z" fill="#50E6FF"/>
+                    <path d="M50 20h26v26H50V20z" fill="#0078D4"/>
+                    <path d="M20 50h26v26H20V50z" fill="#0078D4"/>
+                    <path d="M50 50h26v26H50V50z" fill="#50E6FF"/>
+                </svg>
+            </div>
+
+            <div class="dynamics-hero__content">
+                <h1 class="dynamics-hero__title">Microsoft Dynamics 365</h1>
+                <p class="dynamics-hero__subtitle">Business Central</p>
+            </div>
+        </div>
+
+        <div class="dynamics-description">
+            <p class="dynamics-description__text">
+                {{ trans('integrations.dynamics.description', default='Streamline your invoice workflow with a direct connection to Microsoft Dynamics 365 Business Central. Synchronize your vendor database and export verified invoices automatically.') }}
+            </p>
+        </div>
+
+        <!-- Feature Cards -->
+        <div class="dynamics-features">
+            <div class="dynamics-feature">
+                <div class="dynamics-feature__icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                </div>
+                <div class="dynamics-feature__content">
+                    <h3 class="dynamics-feature__title">{{ trans('integrations.dynamics.feature_sync_title', default='Contact Synchronization') }}</h3>
+                    <p class="dynamics-feature__text">{{ trans('integrations.dynamics.feature_sync_desc', default='Import your vendors from Business Central as contacts. Keep your database always up to date.') }}</p>
+                </div>
+            </div>
+
+            <div class="dynamics-feature">
+                <div class="dynamics-feature__icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                </div>
+                <div class="dynamics-feature__content">
+                    <h3 class="dynamics-feature__title">{{ trans('integrations.dynamics.feature_auto_title', default='Automatic Updates') }}</h3>
+                    <p class="dynamics-feature__text">{{ trans('integrations.dynamics.feature_auto_desc', default='When new contacts are added in Dynamics, your local database updates automatically.') }}</p>
+                </div>
+            </div>
+
+            <div class="dynamics-feature">
+                <div class="dynamics-feature__icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <path d="M12 18v-6"/>
+                        <path d="M9 15l3 3 3-3"/>
+                    </svg>
+                </div>
+                <div class="dynamics-feature__content">
+                    <h3 class="dynamics-feature__title">{{ trans('integrations.dynamics.feature_export_title', default='Invoice Export') }}</h3>
+                    <p class="dynamics-feature__text">{{ trans('integrations.dynamics.feature_export_desc', default='Export verified invoices directly to Business Central as Purchase Invoices.') }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Connect Button -->
+        <div class="dynamics-connect">
+            <a href="{{ url_for('dynamics.dynamics_connect', mailbox_id=mailbox.id) }}" class="dynamics-connect__button">
+                <svg class="dynamics-connect__ms-logo" width="20" height="20" viewBox="0 0 21 21" fill="none">
+                    <rect x="1" y="1" width="9" height="9" fill="#F25022"/>
+                    <rect x="11" y="1" width="9" height="9" fill="#7FBA00"/>
+                    <rect x="1" y="11" width="9" height="9" fill="#00A4EF"/>
+                    <rect x="11" y="11" width="9" height="9" fill="#FFB900"/>
+                </svg>
+                <span>{{ trans('integrations.dynamics.connect_button', default='Connect with Microsoft') }}</span>
+            </a>
+            <p class="dynamics-connect__hint">{{ trans('integrations.dynamics.connect_hint', default='You will be redirected to Microsoft to authorize the connection') }}</p>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- CONNECTED STATE -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="dynamics-connected">
+        <!-- Connection Header -->
+        <header class="dynamics-header">
+            <div class="dynamics-header__info">
+                <div class="dynamics-header__logo">
+                    <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="96" height="96" rx="12" fill="#002050"/>
+                        <path d="M20 20h26v26H20V20z" fill="#50E6FF"/>
+                        <path d="M50 20h26v26H50V20z" fill="#0078D4"/>
+                        <path d="M20 50h26v26H20V50z" fill="#0078D4"/>
+                        <path d="M50 50h26v26H50V50z" fill="#50E6FF"/>
+                    </svg>
+                </div>
+                <div class="dynamics-header__details">
+                    <h1 class="dynamics-header__title">Microsoft Dynamics 365</h1>
+                    <div class="dynamics-header__meta">
+                        <span class="dynamics-header__company">{{ status.company_name or 'Business Central' }}</span>
+                        <span class="dynamics-header__separator">·</span>
+                        <span class="dynamics-header__env">{{ status.environment_name or 'Production' }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="dynamics-header__status">
+                <span class="dynamics-status dynamics-status--connected">
+                    <span class="dynamics-status__dot"></span>
+                    {{ trans('common.connected', default='Connected') }}
+                </span>
+            </div>
+        </header>
+
+        <!-- Statistics -->
+        <section class="dynamics-stats">
+            <div class="dynamics-stat">
+                <span class="dynamics-stat__value">{{ status.total_vendors_synced or 0 }}</span>
+                <span class="dynamics-stat__label">{{ trans('integrations.dynamics.vendors_synced', default='Vendors Synced') }}</span>
+            </div>
+            <div class="dynamics-stat">
+                <span class="dynamics-stat__value">{{ status.total_invoices_exported or 0 }}</span>
+                <span class="dynamics-stat__label">{{ trans('integrations.dynamics.invoices_exported', default='Invoices Exported') }}</span>
+            </div>
+            {% if status.last_vendor_sync_at %}
+            <div class="dynamics-stat dynamics-stat--small">
+                <span class="dynamics-stat__value dynamics-stat__value--time">{{ status.last_vendor_sync_at }}</span>
+                <span class="dynamics-stat__label">{{ trans('integrations.dynamics.last_sync', default='Last Sync') }}</span>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- Features Section -->
+        <section class="dynamics-section">
+            <h2 class="dynamics-section__title">{{ trans('integrations.dynamics.features', default='Features') }}</h2>
+
+            <div class="dynamics-toggles">
+                <div class="dynamics-toggle">
+                    <div class="dynamics-toggle__content">
+                        <div class="dynamics-toggle__icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                        </div>
+                        <div class="dynamics-toggle__text">
+                            <h3>{{ trans('integrations.dynamics.vendor_sync', default='Vendor Synchronization') }}</h3>
+                            <p>{{ trans('integrations.dynamics.vendor_sync_desc', default='Automatically import vendors from Business Central as contacts.') }}</p>
+                        </div>
+                    </div>
+                    <label class="dynamics-switch">
+                        <input type="checkbox" id="vendor-sync-toggle" {% if status.vendor_sync_enabled %}checked{% endif %}>
+                        <span class="dynamics-switch__slider"></span>
+                    </label>
+                </div>
+
+                <div class="dynamics-toggle">
+                    <div class="dynamics-toggle__content">
+                        <div class="dynamics-toggle__icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <path d="M12 18v-6"/>
+                                <path d="M9 15l3 3 3-3"/>
+                            </svg>
+                        </div>
+                        <div class="dynamics-toggle__text">
+                            <h3>{{ trans('integrations.dynamics.invoice_export', default='Invoice Export') }}</h3>
+                            <p>{{ trans('integrations.dynamics.invoice_export_desc', default='Automatically export verified invoices as Purchase Invoices in BC.') }}</p>
+                        </div>
+                    </div>
+                    <label class="dynamics-switch">
+                        <input type="checkbox" id="invoice-export-toggle" {% if status.invoice_export_enabled %}checked{% endif %}>
+                        <span class="dynamics-switch__slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="dynamics-actions">
+                {% if status.vendor_sync_enabled %}
+                <button id="sync-now-btn" class="dynamics-btn dynamics-btn--secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                    {{ trans('integrations.dynamics.sync_now', default='Sync Now') }}
+                </button>
+                {% endif %}
+
+                {% if status.invoice_export_enabled %}
+                <a href="{{ url_for('dynamics.dynamics_field_mapping', mailbox_id=mailbox.id) }}" class="dynamics-btn dynamics-btn--secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="20" x2="12" y2="10"/>
+                        <line x1="18" y1="20" x2="18" y2="4"/>
+                        <line x1="6" y1="20" x2="6" y2="16"/>
+                    </svg>
+                    {{ trans('integrations.dynamics.configure_field_mapping', default='Configure Field Mapping') }}
+                </a>
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- Sync History Section -->
+        <section class="dynamics-section">
+            <div class="dynamics-section__header">
+                <h2 class="dynamics-section__title">{{ trans('integrations.dynamics.history', default='Sync History') }}</h2>
+                <a href="{{ url_for('dynamics.dynamics_history', mailbox_id=mailbox.id) }}" class="dynamics-section__link">
+                    {{ trans('common.view_all', default='View All') }}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14"/>
+                        <path d="M12 5l7 7-7 7"/>
+                    </svg>
+                </a>
+            </div>
+
+            {% if sync_history %}
+            <div class="dynamics-history">
+                {% for item in sync_history %}
+                <div class="dynamics-history__item">
+                    <div class="dynamics-history__type">
+                        {% if item.sync_type == 'vendor_sync' %}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                        </svg>
+                        {% else %}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                        </svg>
+                        {% endif %}
+                        <span>{{ item.sync_type }}</span>
+                    </div>
+                    <div class="dynamics-history__status">
+                        <span class="dynamics-badge dynamics-badge--{{ item.status }}">{{ item.status }}</span>
+                    </div>
+                    <div class="dynamics-history__count">
+                        <span class="dynamics-history__count-value">{{ item.items_succeeded }}</span>
+                        <span class="dynamics-history__count-sep">/</span>
+                        <span class="dynamics-history__count-total">{{ item.items_processed }}</span>
+                    </div>
+                    <div class="dynamics-history__date">{{ item.started_at }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="dynamics-empty">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 6v6l4 2"/>
+                </svg>
+                <p>{{ trans('integrations.dynamics.no_history', default='No sync history yet.') }}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- Connection Management -->
+        <section class="dynamics-section dynamics-section--footer">
+            <div class="dynamics-management">
+                <a href="{{ url_for('dynamics.dynamics_select_company_page', mailbox_id=mailbox.id) }}" class="dynamics-btn dynamics-btn--ghost">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    </svg>
+                    {{ trans('integrations.dynamics.change_company', default='Change Company') }}
+                </a>
+                <form action="{{ url_for('dynamics.dynamics_disconnect', mailbox_id=mailbox.id) }}" method="POST" class="dynamics-disconnect-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="dynamics-btn dynamics-btn--danger" onclick="return confirm('{{ trans('integrations.dynamics.disconnect_confirm', default='Are you sure you want to disconnect?') }}')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+                            <line x1="12" y1="2" x2="12" y2="12"/>
+                        </svg>
+                        {{ trans('common.disconnect', default='Disconnect') }}
+                    </button>
+                </form>
+            </div>
+        </section>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+
+.dynamics-page {
+    --dynamics-primary: #0078D4;
+    --dynamics-primary-dark: #002050;
+    --dynamics-accent: #50E6FF;
+    --dynamics-success: #107C10;
+    --dynamics-success-light: #DFF6DD;
+    --dynamics-danger: #D13438;
+    --dynamics-danger-light: #FDE7E9;
+    --dynamics-warning: #FFB900;
+    --dynamics-warning-light: #FFF4CE;
+    --dynamics-gray-50: #FAFAFA;
+    --dynamics-gray-100: #F5F5F5;
+    --dynamics-gray-200: #E5E5E5;
+    --dynamics-gray-300: #D4D4D4;
+    --dynamics-gray-400: #A3A3A3;
+    --dynamics-gray-500: #737373;
+    --dynamics-gray-600: #525252;
+    --dynamics-gray-700: #404040;
+    --dynamics-gray-800: #262626;
+    --dynamics-gray-900: #171717;
+    --dynamics-radius: 8px;
+    --dynamics-radius-lg: 12px;
+    --dynamics-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --dynamics-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --dynamics-shadow-lg: 0 4px 6px -1px rgba(0, 0, 0, 0.06), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+    --dynamics-transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 32px;
+    max-width: 720px;
+    margin: 0 auto;
+    animation: dynamics-fadeIn 0.4s ease-out;
+}
+
+@keyframes dynamics-fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Navigation */
+/* ═══════════════════════════════════════════════════════════════ */
+.dynamics-nav {
+    margin-bottom: 32px;
+}
+
+.dynamics-nav__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--dynamics-gray-500);
+    text-decoration: none;
+    transition: color var(--dynamics-transition);
+}
+
+.dynamics-nav__link:hover {
+    color: var(--dynamics-gray-900);
+}
+
+.dynamics-nav__link svg {
+    transition: transform var(--dynamics-transition);
+}
+
+.dynamics-nav__link:hover svg {
+    transform: translateX(-2px);
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* ONBOARDING STATE */
+/* ═══════════════════════════════════════════════════════════════ */
+.dynamics-onboarding {
+    text-align: center;
+    padding: 40px 0;
+}
+
+.dynamics-hero {
+    margin-bottom: 32px;
+}
+
+.dynamics-hero__logo {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 24px;
+    animation: dynamics-logoFloat 3s ease-in-out infinite;
+}
+
+@keyframes dynamics-logoFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+.dynamics-hero__logo svg {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--dynamics-radius-lg);
+    box-shadow: var(--dynamics-shadow-lg);
+}
+
+.dynamics-hero__title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--dynamics-gray-900);
+    margin: 0 0 4px;
+    letter-spacing: -0.02em;
+}
+
+.dynamics-hero__subtitle {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--dynamics-gray-500);
+    margin: 0;
+}
+
+.dynamics-description {
+    max-width: 480px;
+    margin: 0 auto 48px;
+}
+
+.dynamics-description__text {
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--dynamics-gray-600);
+    margin: 0;
+}
+
+/* Feature Cards */
+.dynamics-features {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 48px;
+    text-align: left;
+}
+
+.dynamics-feature {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px 24px;
+    background: var(--dynamics-gray-50);
+    border: 1px solid var(--dynamics-gray-200);
+    border-radius: var(--dynamics-radius-lg);
+    transition: all var(--dynamics-transition);
+}
+
+.dynamics-feature:hover {
+    background: white;
+    border-color: var(--dynamics-gray-300);
+    box-shadow: var(--dynamics-shadow);
+}
+
+.dynamics-feature__icon {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--dynamics-primary) 0%, var(--dynamics-primary-dark) 100%);
+    border-radius: var(--dynamics-radius);
+    color: white;
+}
+
+.dynamics-feature__title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--dynamics-gray-900);
+    margin: 0 0 4px;
+}
+
+.dynamics-feature__text {
+    font-size: 0.875rem;
+    color: var(--dynamics-gray-500);
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* Connect Button */
+.dynamics-connect {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.dynamics-connect__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 32px;
+    background: var(--dynamics-gray-900);
+    color: white;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    border-radius: var(--dynamics-radius);
+    text-decoration: none;
+    transition: all var(--dynamics-transition);
+    box-shadow: var(--dynamics-shadow-lg);
+}
+
+.dynamics-connect__button:hover {
+    background: var(--dynamics-gray-800);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.15);
+}
+
+.dynamics-connect__button:active {
+    transform: translateY(0);
+}
+
+.dynamics-connect__ms-logo {
+    flex-shrink: 0;
+}
+
+.dynamics-connect__hint {
+    font-size: 0.8125rem;
+    color: var(--dynamics-gray-400);
+    margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* CONNECTED STATE */
+/* ═══════════════════════════════════════════════════════════════ */
+.dynamics-connected {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* Header */
+.dynamics-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    background: linear-gradient(135deg, var(--dynamics-primary-dark) 0%, #003078 100%);
+    border-radius: var(--dynamics-radius-lg);
+    color: white;
+}
+
+.dynamics-header__info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.dynamics-header__logo {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+}
+
+.dynamics-header__logo svg {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--dynamics-radius);
+}
+
+.dynamics-header__title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin: 0 0 2px;
+}
+
+.dynamics-header__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+    opacity: 0.8;
+}
+
+.dynamics-header__separator {
+    opacity: 0.5;
+}
+
+.dynamics-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.dynamics-status--connected {
+    background: rgba(16, 124, 16, 0.2);
+    color: #7FE084;
+}
+
+.dynamics-status__dot {
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    border-radius: 50%;
+    animation: dynamics-pulse 2s ease-in-out infinite;
+}
+
+@keyframes dynamics-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* Statistics */
+.dynamics-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+}
+
+.dynamics-stat {
+    padding: 20px;
+    background: var(--dynamics-gray-50);
+    border: 1px solid var(--dynamics-gray-200);
+    border-radius: var(--dynamics-radius-lg);
+    text-align: center;
+}
+
+.dynamics-stat__value {
+    display: block;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--dynamics-gray-900);
+    line-height: 1;
+    margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.dynamics-stat__value--time {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--dynamics-gray-600);
+}
+
+.dynamics-stat__label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--dynamics-gray-500);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.dynamics-stat--small {
+    grid-column: span 1;
+}
+
+/* Sections */
+.dynamics-section {
+    background: white;
+    border: 1px solid var(--dynamics-gray-200);
+    border-radius: var(--dynamics-radius-lg);
+    padding: 24px;
+}
+
+.dynamics-section__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.dynamics-section__title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--dynamics-gray-900);
+    margin: 0 0 16px;
+}
+
+.dynamics-section__header .dynamics-section__title {
+    margin: 0;
+}
+
+.dynamics-section__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--dynamics-primary);
+    text-decoration: none;
+    transition: gap var(--dynamics-transition);
+}
+
+.dynamics-section__link:hover {
+    gap: 8px;
+}
+
+/* Toggle Cards */
+.dynamics-toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.dynamics-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: var(--dynamics-gray-50);
+    border-radius: var(--dynamics-radius);
+    transition: background var(--dynamics-transition);
+}
+
+.dynamics-toggle:hover {
+    background: var(--dynamics-gray-100);
+}
+
+.dynamics-toggle__content {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.dynamics-toggle__icon {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border: 1px solid var(--dynamics-gray-200);
+    border-radius: var(--dynamics-radius);
+    color: var(--dynamics-gray-600);
+}
+
+.dynamics-toggle__text h3 {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--dynamics-gray-900);
+    margin: 0 0 2px;
+}
+
+.dynamics-toggle__text p {
+    font-size: 0.8125rem;
+    color: var(--dynamics-gray-500);
+    margin: 0;
+    line-height: 1.4;
+}
+
+/* Switch */
+.dynamics-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.dynamics-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.dynamics-switch__slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--dynamics-gray-300);
+    border-radius: 24px;
+    transition: background var(--dynamics-transition);
+}
+
+.dynamics-switch__slider::before {
+    position: absolute;
+    content: "";
+    width: 18px;
+    height: 18px;
+    left: 3px;
+    bottom: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: transform var(--dynamics-transition);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.dynamics-switch input:checked + .dynamics-switch__slider {
+    background: var(--dynamics-success);
+}
+
+.dynamics-switch input:checked + .dynamics-switch__slider::before {
+    transform: translateX(20px);
+}
+
+.dynamics-switch input:focus-visible + .dynamics-switch__slider {
+    outline: 2px solid var(--dynamics-primary);
+    outline-offset: 2px;
+}
+
+/* Actions */
+.dynamics-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--dynamics-gray-200);
+}
+
+/* Buttons */
+.dynamics-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border-radius: var(--dynamics-radius);
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all var(--dynamics-transition);
+}
+
+.dynamics-btn--secondary {
+    background: var(--dynamics-gray-100);
+    color: var(--dynamics-gray-700);
+}
+
+.dynamics-btn--secondary:hover {
+    background: var(--dynamics-gray-200);
+}
+
+.dynamics-btn--ghost {
+    background: transparent;
+    color: var(--dynamics-gray-600);
+    border: 1px solid var(--dynamics-gray-300);
+}
+
+.dynamics-btn--ghost:hover {
+    background: var(--dynamics-gray-50);
+    border-color: var(--dynamics-gray-400);
+}
+
+.dynamics-btn--danger {
+    background: var(--dynamics-danger-light);
+    color: var(--dynamics-danger);
+}
+
+.dynamics-btn--danger:hover {
+    background: #FECDD3;
+}
+
+/* History */
+.dynamics-history {
+    display: flex;
+    flex-direction: column;
+}
+
+.dynamics-history__item {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 0.75fr 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--dynamics-gray-100);
+    font-size: 0.8125rem;
+}
+
+.dynamics-history__item:last-child {
+    border-bottom: none;
+}
+
+.dynamics-history__type {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--dynamics-gray-700);
+    font-weight: 500;
+}
+
+.dynamics-history__type svg {
+    color: var(--dynamics-gray-400);
+}
+
+.dynamics-history__count {
+    font-variant-numeric: tabular-nums;
+}
+
+.dynamics-history__count-value {
+    font-weight: 600;
+    color: var(--dynamics-gray-900);
+}
+
+.dynamics-history__count-sep {
+    color: var(--dynamics-gray-400);
+    margin: 0 2px;
+}
+
+.dynamics-history__count-total {
+    color: var(--dynamics-gray-500);
+}
+
+.dynamics-history__date {
+    color: var(--dynamics-gray-500);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Badges */
+.dynamics-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: capitalize;
+}
+
+.dynamics-badge--completed {
+    background: var(--dynamics-success-light);
+    color: var(--dynamics-success);
+}
+
+.dynamics-badge--failed {
+    background: var(--dynamics-danger-light);
+    color: var(--dynamics-danger);
+}
+
+.dynamics-badge--started,
+.dynamics-badge--partial {
+    background: var(--dynamics-warning-light);
+    color: #B45309;
+}
+
+/* Empty State */
+.dynamics-empty {
+    text-align: center;
+    padding: 32px 16px;
+    color: var(--dynamics-gray-400);
+}
+
+.dynamics-empty svg {
+    margin-bottom: 12px;
+    opacity: 0.5;
+}
+
+.dynamics-empty p {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+/* Footer Section */
+.dynamics-section--footer {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+.dynamics-management {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.dynamics-disconnect-form {
+    display: inline;
+}
+
+/* Spinner for Sync */
+.dynamics-btn .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: dynamics-spin 0.6s linear infinite;
+}
+
+@keyframes dynamics-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* Responsive */
+/* ═══════════════════════════════════════════════════════════════ */
+@media (max-width: 640px) {
+    .dynamics-page {
+        padding: 20px 16px;
+    }
+
+    .dynamics-hero__title {
+        font-size: 1.5rem;
+    }
+
+    .dynamics-feature {
+        padding: 16px;
+    }
+
+    .dynamics-feature__icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .dynamics-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .dynamics-stats {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .dynamics-toggle {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .dynamics-toggle__content {
+        width: 100%;
+    }
+
+    .dynamics-switch {
+        align-self: flex-end;
+    }
+
+    .dynamics-history__item {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .dynamics-history__type {
+        grid-column: span 2;
+    }
+
+    .dynamics-actions {
+        flex-direction: column;
+    }
+
+    .dynamics-actions .dynamics-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .dynamics-management {
+        flex-direction: column;
+    }
+
+    .dynamics-management .dynamics-btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = '{{ csrf_token() }}';
+    const mailboxId = '{{ mailbox.id }}';
+
+    // Feature toggles
+    const vendorSyncToggle = document.getElementById('vendor-sync-toggle');
+    const invoiceExportToggle = document.getElementById('invoice-export-toggle');
+
+    function updateFeature(feature, enabled) {
+        const data = {};
+        data[feature] = enabled;
+
+        fetch(`/mailbox/${mailboxId}/integrations/dynamics/enable`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (!result.success) {
+                console.error('Failed to update feature:', result.error);
+                // Revert toggle
+                if (feature === 'vendor_sync_enabled' && vendorSyncToggle) {
+                    vendorSyncToggle.checked = !enabled;
+                }
+                if (feature === 'invoice_export_enabled' && invoiceExportToggle) {
+                    invoiceExportToggle.checked = !enabled;
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error updating feature:', error);
+        });
+    }
+
+    if (vendorSyncToggle) {
+        vendorSyncToggle.addEventListener('change', function() {
+            updateFeature('vendor_sync_enabled', this.checked);
+        });
+    }
+
+    if (invoiceExportToggle) {
+        invoiceExportToggle.addEventListener('change', function() {
+            updateFeature('invoice_export_enabled', this.checked);
+        });
+    }
+
+    // Sync Now button
+    const syncNowBtn = document.getElementById('sync-now-btn');
+    if (syncNowBtn) {
+        syncNowBtn.addEventListener('click', function() {
+            this.disabled = true;
+            const originalContent = this.innerHTML;
+            this.innerHTML = '<span class="spinner"></span> Syncing...';
+
+            fetch(`/mailbox/${mailboxId}/integrations/dynamics/sync`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken
+                }
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    this.innerHTML = `
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                            <polyline points="22 4 12 14.01 9 11.01"/>
+                        </svg>
+                        Sync Started
+                    `;
+                    setTimeout(() => {
+                        this.disabled = false;
+                        this.innerHTML = originalContent;
+                    }, 2500);
+                } else {
+                    alert('Failed to start sync: ' + (result.error || 'Unknown error'));
+                    this.disabled = false;
+                    this.innerHTML = originalContent;
+                }
+            })
+            .catch(error => {
+                console.error('Error starting sync:', error);
+                this.disabled = false;
+                this.innerHTML = originalContent;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
