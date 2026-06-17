@@ -282,7 +282,7 @@ def _insert_contact_record(
         res = sb.table("contacts").insert(payload).execute()
     except Exception as exc:  # pylint: disable=broad-except
         from .db_exceptions import is_duplicate_error
-        # Si el fallo proviene de un duplicado de tax_id, recuperamos el registro existente.
+        # If the failure comes from a tax_id duplicate, we recover the existing record.
         if tax_id and is_duplicate_error(exc):
             lookup = (
                 _apply_context(

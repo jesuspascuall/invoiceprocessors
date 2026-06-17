@@ -170,7 +170,7 @@ export function createSupabaseClient(url, anonKey) {
       });
       const nextSession = buildSessionFromPayload(data);
       if (nextSession) {
-        // Conservar refresh token si la respuesta no la trae
+        // Keep the refresh token if the response doesn't include it
         if (!nextSession.refresh_token) {
           nextSession.refresh_token = session.refresh_token;
         }

@@ -298,7 +298,7 @@ class FactusolAPIClient:
 
         response = self._make_request("POST", "ConsultarRegistros", json_data=payload)
 
-        # Parse resultado - it's an array of arrays of {columna, dato}
+        # Parse result - it's an array of arrays of {columna, dato}
         resultado = response.get("resultado", [])
         return self._parse_records(resultado)
 
@@ -460,17 +460,17 @@ class FactusolAPIClient:
             ejercicio = str(datetime.now().year)
 
         columnas = [
-            "CODPRO",   # Codigo
-            "NOFPRO",   # Nombre fiscal
-            "NOCPRO",   # Nombre comercial
-            "CIFPRO",   # CIF/NIF
-            "DOMPRO",   # Domicilio
-            "POBPRO",   # Poblacion
-            "PROPRO",   # Provincia
-            "CPOPRO",   # Codigo postal
-            "PAIPRO",   # Pais
+            "CODPRO",   # Code
+            "NOFPRO",   # Legal name
+            "NOCPRO",   # Trade name
+            "CIFPRO",   # CIF/NIF (tax ID)
+            "DOMPRO",   # Address
+            "POBPRO",   # City
+            "PROPRO",   # Province
+            "CPOPRO",   # Postal code
+            "PAIPRO",   # Country
             "EMAPRO",   # Email
-            "TELPRO",   # Telefono
+            "TELPRO",   # Phone
         ]
 
         return self.consultar_registros(
@@ -572,12 +572,12 @@ class FactusolAPIClient:
             ejercicio = str(datetime.now().year)
 
         columnas = [
-            "NUMFAR",   # Numero factura
-            "CODPRO",   # Codigo proveedor
-            "FECFAR",   # Fecha factura
-            "FVCFAR",   # Fecha vencimiento
-            "BASFAR",   # Base imponible
-            "IVAFAR",   # IVA
+            "NUMFAR",   # Invoice number
+            "CODPRO",   # Supplier code
+            "FECFAR",   # Invoice date
+            "FVCFAR",   # Due date
+            "BASFAR",   # Taxable base
+            "IVAFAR",   # VAT
             "TOTFAR",   # Total
         ]
 

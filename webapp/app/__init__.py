@@ -54,16 +54,16 @@ def _template_translator(key: str, default: str | None = None, **params):
 
 def configure_logging(app: Flask) -> None:
     """
-    Configura logging estructurado para la aplicación.
-    En producción, usa un RotatingFileHandler para escribir a archivo.
-    En desarrollo, usa el handler por defecto de Flask.
+    Configures structured logging for the application.
+    In production, uses a RotatingFileHandler to write to a file.
+    In development, uses Flask's default handler.
     """
     if app.config.get('ENV') == 'production':
-        # Crear directorio de logs si no existe
+        # Create the logs directory if it does not exist
         logs_dir = Path(__file__).resolve().parent.parent / "logs"
         logs_dir.mkdir(parents=True, exist_ok=True)
 
-        # Configurar handler con rotación
+        # Configure handler with rotation
         handler = RotatingFileHandler(
             logs_dir / 'app.log',
             maxBytes=10485760,  # 10 MB
@@ -71,29 +71,29 @@ def configure_logging(app: Flask) -> None:
         )
         handler.setLevel(logging.INFO)
 
-        # Formato estructurado
+        # Structured format
         formatter = logging.Formatter(
             '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
         )
         handler.setFormatter(formatter)
 
-        # Agregar handler y configurar nivel
+        # Add handler and set level
         app.logger.addHandler(handler)
         app.logger.setLevel(logging.INFO)
     else:
-        # En desarrollo, usar nivel DEBUG
+        # In development, use DEBUG level
         app.logger.setLevel(logging.DEBUG)
 
 
 def validate_production_config(app: Flask) -> None:
     """
-    Valida que las variables de entorno obligatorias estén presentes en producción.
+    Validates that the required environment variables are present in production.
 
     Raises:
-        RuntimeError: Si faltan variables requeridas o APP_SECRET_KEY es demasiado corta.
+        RuntimeError: If required variables are missing or APP_SECRET_KEY is too short.
     """
     if app.config.get('ENV') == 'production':
-        # REDIS_URL es opcional pero recomendado para producción con múltiples workers
+        # REDIS_URL is optional but recommended for production with multiple workers
         required = ['APP_SECRET_KEY', 'SUPABASE_URL', 'OPENAI_API_KEY', 'GOOGLE_API_KEY']
         missing = [k for k in required if not os.getenv(k)]
 
@@ -104,7 +104,7 @@ def validate_production_config(app: Flask) -> None:
         if len(secret_key) < 32:
             raise RuntimeError("APP_SECRET_KEY must be at least 32 characters in production")
 
-        # Advertir si REDIS_URL no está configurado
+        # Warn if REDIS_URL is not configured
         if not os.getenv('REDIS_URL'):
             app.logger.warning(
                 "REDIS_URL not configured - using in-memory storage. "
@@ -112,7 +112,7 @@ def validate_production_config(app: Flask) -> None:
                 "Consider adding Redis for production use."
             )
     else:
-        # En desarrollo, solo advertir si REDIS_URL no está configurado
+        # In development, only warn if REDIS_URL is not configured
         if not os.getenv('REDIS_URL'):
             app.logger.warning(
                 "REDIS_URL not configured - using in-memory storage. "
@@ -145,12 +145,12 @@ def create_app() -> Flask:
     up = base / "uploads"
     up.mkdir(parents=True, exist_ok=True)
 
-    # Determinar entorno
+    # Determine environment
     flask_env = os.getenv("FLASK_ENV", "development")
     is_production = flask_env == "production"
 
-    # Configurar ProxyFix para manejar headers de proxy (Railway, etc.)
-    # Esto permite que Flask genere URLs correctas con HTTPS detrás de un proxy
+    # Configure ProxyFix to handle proxy headers (Railway, etc.)
+    # This allows Flask to generate correct URLs with HTTPS behind a proxy
     if is_production:
         app.wsgi_app = ProxyFix(
             app.wsgi_app,
@@ -160,7 +160,7 @@ def create_app() -> Flask:
             x_prefix=1
         )
 
-    # Configurar compresión gzip para reducir tamaño de respuestas
+    # Configure gzip compression to reduce response size
     Compress(app)
 
     app.config.update(
@@ -176,7 +176,7 @@ def create_app() -> Flask:
         ALLOWED_EXTENSIONS={"pdf", "xml", "jpg", "jpeg", "png", "tif", "tiff"},
         MAX_CONTENT_LENGTH=32 * 1024 * 1024,
         SECRET_KEY=os.getenv("APP_SECRET_KEY", "dev-secret-key"),
-        # Configuración de sesiones seguras
+        # Secure session configuration
         SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "True" if is_production else "False").lower() == "true",
         SESSION_COOKIE_HTTPONLY=os.getenv("SESSION_COOKIE_HTTPONLY", "True").lower() == "true",
         SESSION_COOKIE_SAMESITE=os.getenv("SESSION_COOKIE_SAMESITE", "Lax"),
@@ -244,28 +244,28 @@ def create_app() -> Flask:
     # Initialize Celery
     celery_init_app(app)
 
-    # Validar configuración en producción
+    # Validate configuration in production
     validate_production_config(app)
 
-    # Configurar logging estructurado
+    # Configure structured logging
     configure_logging(app)
 
-    # Configurar CORS para producción
+    # Configure CORS for production
     cors_origins = os.getenv("CORS_ALLOWED_ORIGINS", "")
     if cors_origins:
-        # CORS_ALLOWED_ORIGINS puede ser una lista separada por comas
-        # Ejemplo: "https://app.example.com,https://www.example.com"
+        # CORS_ALLOWED_ORIGINS can be a comma-separated list
+        # Example: "https://app.example.com,https://www.example.com"
         origins_list = [origin.strip() for origin in cors_origins.split(",") if origin.strip()]
         CORS(app, origins=origins_list, supports_credentials=True)
     elif is_production:
-        # En producción sin CORS configurado, bloquear CORS por defecto
-        # Si no tienes frontend separado, esto está bien
+        # In production without CORS configured, block CORS by default
+        # If you don't have a separate frontend, this is fine
         app.logger.info("CORS not configured - using same-origin policy")
     else:
-        # En desarrollo, permitir todos los orígenes
+        # In development, allow all origins
         CORS(app, origins="*", supports_credentials=True)
 
-    # Exponer configuración de Supabase a todas las plantillas
+    # Expose Supabase configuration to all templates
     @app.before_request
     def load_active_processor():  # type: ignore[override]
         active = session.get("active_processor") or {}
@@ -497,15 +497,15 @@ def create_app() -> Flask:
     # Inicializar rate limiter
     limiter.init_app(app)
 
-    # Manejador de excepciones global
+    # Global exception handler
     @app.errorhandler(Exception)
     def handle_exception(e):
-        """Maneja excepciones no capturadas y muestra mensajes amigables al usuario."""
+        """Handles uncaught exceptions and shows user-friendly messages to the user."""
         # Don't catch HTTPException - let Flask handle it normally (404, 403, etc.)
         if isinstance(e, HTTPException):
             return e
 
-        # Log técnico (server-side) con stack trace sanitizado
+        # Technical log (server-side) with sanitized stack trace
         import traceback
         error_details = {
             "error_type": type(e).__name__,
@@ -528,7 +528,7 @@ def create_app() -> Flask:
             flash(f"Error: {type(e).__name__}: {str(e)}", "error")
             return redirect(url_for('home.index'))
 
-        # Mensaje genérico para usuario en producción
+        # Generic message for the user in production
         if request.is_json:
             return jsonify({"error": get_error_message('database_error')}), 500
 

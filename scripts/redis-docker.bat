@@ -1,5 +1,5 @@
 @echo off
-REM Script para gestionar Redis en Docker para desarrollo
+REM Script to manage Redis in Docker for development
 
 if "%1"=="" goto usage
 if "%1"=="start" goto start
@@ -16,93 +16,93 @@ echo ====================================
 echo  Redis Docker Manager
 echo ====================================
 echo.
-echo Uso: redis-docker.bat [comando]
+echo Usage: redis-docker.bat [command]
 echo.
-echo Comandos disponibles:
-echo   install    - Crear e iniciar contenedor Redis (primera vez)
-echo   start      - Iniciar contenedor existente
-echo   stop       - Detener contenedor
-echo   restart    - Reiniciar contenedor
-echo   status     - Ver estado del contenedor
-echo   logs       - Ver logs de Redis
-echo   uninstall  - Eliminar contenedor completamente
+echo Available commands:
+echo   install    - Create and start Redis container (first time)
+echo   start      - Start existing container
+echo   stop       - Stop container
+echo   restart    - Restart container
+echo   status     - View container status
+echo   logs       - View Redis logs
+echo   uninstall  - Remove container completely
 echo.
 goto end
 
 :install
-echo Instalando Redis en Docker...
+echo Installing Redis in Docker...
 docker run -d --name redis-dev -p 6380:6379 redis:latest
 if %ERRORLEVEL% EQU 0 (
-    echo [OK] Redis instalado y corriendo en puerto 6380
+    echo [OK] Redis installed and running on port 6380
     docker exec redis-dev redis-cli ping
 ) else (
-    echo [ERROR] Fallo al instalar Redis
+    echo [ERROR] Failed to install Redis
 )
 goto end
 
 :start
-echo Iniciando Redis...
+echo Starting Redis...
 docker start redis-dev
 if %ERRORLEVEL% EQU 0 (
-    echo [OK] Redis iniciado
+    echo [OK] Redis started
     timeout /t 1 /nobreak >nul
     docker exec redis-dev redis-cli ping
 ) else (
-    echo [ERROR] No se pudo iniciar Redis
-    echo Intenta: redis-docker.bat install
+    echo [ERROR] Could not start Redis
+    echo Try: redis-docker.bat install
 )
 goto end
 
 :stop
-echo Deteniendo Redis...
+echo Stopping Redis...
 docker stop redis-dev
 if %ERRORLEVEL% EQU 0 (
-    echo [OK] Redis detenido
+    echo [OK] Redis stopped
 ) else (
-    echo [ERROR] No se pudo detener Redis
+    echo [ERROR] Could not stop Redis
 )
 goto end
 
 :restart
-echo Reiniciando Redis...
+echo Restarting Redis...
 docker restart redis-dev
 if %ERRORLEVEL% EQU 0 (
-    echo [OK] Redis reiniciado
+    echo [OK] Redis restarted
     timeout /t 1 /nobreak >nul
     docker exec redis-dev redis-cli ping
 ) else (
-    echo [ERROR] No se pudo reiniciar Redis
+    echo [ERROR] Could not restart Redis
 )
 goto end
 
 :status
-echo Estado de Redis:
+echo Redis status:
 docker ps -a --filter name=redis-dev --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 echo.
-echo Probando conexion...
+echo Testing connection...
 docker exec redis-dev redis-cli ping 2>nul
 if %ERRORLEVEL% EQU 0 (
-    echo [OK] Redis esta respondiendo
+    echo [OK] Redis is responding
 ) else (
-    echo [X] Redis no esta respondiendo
+    echo [X] Redis is not responding
 )
 goto end
 
 :logs
-echo Logs de Redis (ultimas 50 lineas):
+echo Redis logs (last 50 lines):
 echo ====================================
 docker logs --tail 50 redis-dev
 goto end
 
 :uninstall
-echo [ADVERTENCIA] Esto eliminara el contenedor Redis completamente
-set /p confirm="Estas seguro? (s/n): "
-if /i "%confirm%"=="s" (
-    echo Eliminando Redis...
+echo [WARNING] This will remove the Redis container completely
+set /p confirm="Are you sure? (y/n): "
+if /i "%confirm%"=="y" (
+    echo Removing Redis...
     docker rm -f redis-dev
-    echo [OK] Redis eliminado
+    echo [OK] Redis removed
 ) else (
-    echo Operacion cancelada
+    echo Operation cancelled
 )
 goto end
 

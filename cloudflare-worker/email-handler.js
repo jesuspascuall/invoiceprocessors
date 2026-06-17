@@ -44,6 +44,45 @@ async function calculateHMAC(secret, message) {
 }
 
 /**
+ * Normalize attachment content to a Uint8Array.
+ * postal-mime returns ArrayBuffer for binary parts and string for text parts.
+ * @param {ArrayBuffer|ArrayBufferView|string} content
+ * @returns {Uint8Array}
+ */
+function toBytes(content) {
+    if (content instanceof ArrayBuffer) return new Uint8Array(content);
+    if (ArrayBuffer.isView(content)) {
+        return new Uint8Array(content.buffer, content.byteOffset, content.byteLength);
+    }
+    if (typeof content === 'string') return new TextEncoder().encode(content);
+    return new Uint8Array(content);
+}
+
+/**
+ * Calculate SHA-256 over the concatenation of attachment byte buffers, in order.
+ * This binds the actual attachment contents to the HMAC so they cannot be
+ * swapped on a replayed request.
+ * @param {Uint8Array[]} buffers - Attachment byte buffers in append order.
+ * @returns {Promise<string>} - Hex-encoded SHA-256 digest.
+ */
+async function calculateBodyHash(buffers) {
+    let totalLen = 0;
+    for (const b of buffers) totalLen += b.length;
+
+    const combined = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const b of buffers) {
+        combined.set(b, offset);
+        offset += b.length;
+    }
+
+    const digest = await crypto.subtle.digest('SHA-256', combined);
+    return Array.from(new Uint8Array(digest))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+}
+
+/**
  * Lookup processor ID by email address from Supabase
  * @param {string} emailAddress - The email address to lookup
  * @param {string} supabaseUrl - Supabase project URL
@@ -83,10 +122,19 @@ async function lookupProcessorByEmail(emailAddress, supabaseUrl, supabaseKey) {
 
 export default {
     async email(message, env, ctx) {
-        const webhookUrl = env.EMAIL_WEBHOOK_URL || "https://your-app.com/api/webhooks/email/inbound";
-        const secret = env.EMAIL_WEBHOOK_SECRET || "change-me-in-prod";
+        const webhookUrl = env.EMAIL_WEBHOOK_URL;
+        const secret = env.EMAIL_WEBHOOK_SECRET;
         const supabaseUrl = env.SUPABASE_URL;
         const supabaseKey = env.SUPABASE_ANON_KEY;
+
+        // Fail closed: never fall back to placeholder defaults. A missing
+        // webhook URL or secret means the deployment is misconfigured, and
+        // signing with a known default secret would be a security hole.
+        if (!webhookUrl || !secret) {
+            console.error("EMAIL_WEBHOOK_URL and EMAIL_WEBHOOK_SECRET must be configured in the Worker environment");
+            message.setReject("Server configuration error");
+            return;
+        }
 
         try {
             // 1. Parse Email Metadata
@@ -149,6 +197,8 @@ export default {
             // Only forward PDF, images, and XML files (matching backend's ALLOWED_EXTENSIONS)
             const allowedExtensions = ['pdf', 'xml', 'jpg', 'jpeg', 'png', 'tif', 'tiff'];
             let attachmentCount = 0;
+            // Collect attachment bytes (in append order) to bind them to the signature.
+            const attachmentBuffers = [];
 
             for (const attachment of attachments) {
                 const filename = attachment.filename || `attachment_${attachmentCount}`;
@@ -156,12 +206,15 @@ export default {
 
                 // Check if extension is allowed
                 if (extension && allowedExtensions.includes(extension)) {
+                    const bytes = toBytes(attachment.content);
+
                     // Create a Blob from the attachment content
-                    const blob = new Blob([attachment.content], {
+                    const blob = new Blob([bytes], {
                         type: attachment.mimeType || 'application/octet-stream'
                     });
 
                     formData.append(`attachment_${attachmentCount}`, blob, filename);
+                    attachmentBuffers.push(bytes);
                     attachmentCount++;
                 } else {
                     console.log(`Skipping attachment ${filename} - unsupported extension: ${extension}`);
@@ -175,15 +228,19 @@ export default {
             }
 
             // 6. Calculate HMAC signature
-            // Message format: timestamp:processor_id:from
+            // The signed message binds the attachment contents via their SHA-256
+            // hash, so a captured request cannot be replayed with different files.
+            // Message format: timestamp:processor_id:from:body_hash
             const timestamp = Date.now().toString();
-            const signatureMessage = `${timestamp}:${processorId}:${from}`;
+            const bodyHash = await calculateBodyHash(attachmentBuffers);
+            const signatureMessage = `${timestamp}:${processorId}:${from}:${bodyHash}`;
             const signature = await calculateHMAC(secret, signatureMessage);
 
             // 7. Send to webhook
             const headers = {
                 "X-Email-Signature": signature,
-                "X-Email-Timestamp": timestamp
+                "X-Email-Timestamp": timestamp,
+                "X-Email-Body-Hash": bodyHash
             };
 
             const response = await fetch(webhookUrl, {

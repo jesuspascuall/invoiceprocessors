@@ -445,7 +445,7 @@ def fetch_last_invoices(
                             row[col] = extra.get(col)
             except Exception:
                 pass
-    # Si no hay fields, devolver conjunto razonable por defecto
+    # If there are no fields, return a reasonable default set
     if not fields:
         fields = [
             "invoice_number","issue_date","language","contact_name","contact_tax_id",

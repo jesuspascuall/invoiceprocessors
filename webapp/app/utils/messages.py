@@ -57,14 +57,14 @@ def _current_language():
 
 def get_error_message(key: str, default: str = None) -> str:
     """
-    Obtiene un mensaje de error por su clave.
+    Gets an error message by its key.
 
     Args:
-        key: Clave del mensaje de error
-        default: Mensaje por defecto si la clave no existe
+        key: Error message key
+        default: Default message if the key does not exist
 
     Returns:
-        Mensaje de error amigable
+        User-friendly error message
     """
     if default is None:
         default = 'An unexpected error occurred. Please try again.'
@@ -77,14 +77,14 @@ def get_error_message(key: str, default: str = None) -> str:
 
 def get_success_message(key: str, default: str = None) -> str:
     """
-    Obtiene un mensaje de éxito por su clave.
+    Gets a success message by its key.
 
     Args:
-        key: Clave del mensaje de éxito
-        default: Mensaje por defecto si la clave no existe
+        key: Success message key
+        default: Default message if the key does not exist
 
     Returns:
-        Mensaje de éxito amigable
+        User-friendly success message
     """
     if default is None:
         default = 'Operation completed successfully.'

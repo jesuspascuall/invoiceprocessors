@@ -683,7 +683,7 @@ def mailbox_exportar_preferences_save(mailbox_id: str):
 
 @bp.get("/<mailbox_id>/exportar/preview")
 def mailbox_exportar_preview(mailbox_id: str):
-    """Devuelve una vista previa corta con el orden actual de columnas."""
+    """Returns a short preview with the current column order."""
     owner_id, processor_id = _ctx(mailbox_id)
     try:
         limit = int(request.args.get("limit", 10))
@@ -799,7 +799,7 @@ def _parse_date_param(value: Optional[str]) -> Optional[date]:
 
 @bp.get("/<mailbox_id>/exportar/xlsx")
 def mailbox_exportar_xlsx(mailbox_id: str):
-    """Descarga un archivo XLSX con los campos seleccionados por el usuario."""
+    """Downloads an XLSX file with the fields selected by the user."""
     # Parse filter type and parameters
     filter_type = request.args.get("filter_type", "limit").strip().lower()
     if filter_type not in ("limit", "created", "issue"):

@@ -24,6 +24,17 @@ def _get_encryption_key() -> Optional[str]:
     return os.getenv("DYNAMICS_TOKEN_ENCRYPTION_KEY")
 
 
+def _is_production() -> bool:
+    """Check if running in production mode.
+
+    Fail-secure: anything that is not an explicit dev/test environment is
+    treated as production, so a missing/misspelled FLASK_ENV never silently
+    downgrades to plaintext token storage.
+    """
+    flask_env = os.getenv("FLASK_ENV", "production").lower()
+    return flask_env not in ("development", "dev", "testing", "test")
+
+
 def _get_fernet() -> Optional[Fernet]:
     """
     Get or create Fernet instance for encryption/decryption.
@@ -39,8 +50,7 @@ def _get_fernet() -> Optional[Fernet]:
     key = _get_encryption_key()
     if not key:
         # In production, encryption is mandatory
-        flask_env = os.getenv("FLASK_ENV", "development")
-        if flask_env == "production":
+        if _is_production():
             raise RuntimeError(
                 "DYNAMICS_TOKEN_ENCRYPTION_KEY must be configured in production. "
                 "Generate a key with: python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""

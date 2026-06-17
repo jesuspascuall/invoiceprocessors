@@ -1,7 +1,7 @@
 from app.services.db import supabase_client
 import logging
 
-# Gestionar las comunicaciones en tiempo real entre el backend y el frontend utilizando la funcionalidad "Realtime" de Supabase.
+# Manage real-time communications between the backend and the frontend using Supabase's "Realtime" feature.
 
 logger = logging.getLogger(__name__)
 

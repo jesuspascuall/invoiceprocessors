@@ -8,37 +8,40 @@ from functools import wraps
 from typing import Optional
 
 from flask import Blueprint, render_template, request, jsonify, current_app, abort, url_for, g
+from werkzeug.utils import secure_filename
 
 from app.services import email_import, email_processor
 from app.services.mailboxes import get_mailbox
 from app import limiter
+from app.auth_utils import current_supabase_user
 from app.utils.csrf import validate_csrf_token
 from app.utils.log_sanitizer import sanitize_email, sanitize_path, safe_log_sender
 from app.services.db import supabase_client
 
 
-# Create blueprint
-# Note: This blueprint has two parts: 
-# 1. UI routes (nested under /mailbox/<id>) - we might need to register this carefully or use valid url_prefix.
-# 2. Webhook (under /api/webhooks) - we can register this route globally or separately.
-
-# We'll define the blueprint here. Registration in create_app will decide the prefix.
-# Actually, for simpler integration with existing mailbox routes, we might attach these to the mailbox blueprint 
-# if it exists, or just use a new one. 
-# Let's assume we register 'integrations_bp' with no prefix, and define long paths, 
-# or register it twice? 
-# Better: Just define routes with full paths or use relative if registered under /mailbox.
-# But webhook is /api... 
-
+# This blueprint serves two kinds of routes, both registered with no url_prefix
+# so they can declare their full paths explicitly:
+#   1. UI routes under /mailbox/<id>/integrations/...  (session + CSRF protected)
+#   2. Webhooks under /api/webhooks/...                (HMAC / clientState protected)
 integrations_bp = Blueprint("integrations", __name__)
 
 
 @integrations_bp.before_request
-def check_csrf_for_ui_routes():
-    """Validate CSRF for UI routes (POST/PUT/DELETE/PATCH), except webhooks."""
-    # Skip CSRF for webhook endpoints (they use HMAC signature verification)
+def enforce_auth_and_csrf():
+    """Authenticate UI routes and validate CSRF, except webhooks.
+
+    Webhook endpoints under /api/webhooks/ authenticate via HMAC signature
+    (email) or clientState (Dynamics), not user sessions, so they are exempt.
+    All other routes require an authenticated Supabase user; without this the
+    UI routes would run with owner_id=None and, because the backend uses the
+    service-role key (RLS bypassed), expose/modify any tenant's config.
+    """
+    # Skip auth + CSRF for webhook endpoints (verified by HMAC/clientState)
     if request.path.startswith('/api/webhooks/'):
         return None
+
+    # Require an authenticated user for every UI route (aborts 401 otherwise)
+    current_supabase_user(force=True)
 
     if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
         token = request.headers.get('X-CSRF-Token')
@@ -72,10 +75,66 @@ def _get_shared_secret() -> str:
 
     return secret
 
+# Anti-replay cache for email webhook signatures (defense in depth on top of
+# the 5-minute timestamp window). Per-process only; for multi-worker guarantees
+# this should be backed by Redis.
+_processed_email_signatures: dict = {}
+_EMAIL_SIG_CACHE_MAX_AGE = 5 * 60  # seconds (matches the timestamp window)
+_EMAIL_SIG_CACHE_MAX_SIZE = 2000
+
+
+def _is_replayed_email_signature(signature: str) -> bool:
+    """Return True if this exact signature was already processed recently.
+
+    Each signature is unique per (timestamp, processor_id, sender, body_hash),
+    so a repeat means the same request is being replayed.
+    """
+    now = time.time()
+
+    # Opportunistic cleanup of expired entries.
+    if len(_processed_email_signatures) > _EMAIL_SIG_CACHE_MAX_SIZE:
+        expired = [
+            k for k, v in _processed_email_signatures.items()
+            if now - v > _EMAIL_SIG_CACHE_MAX_AGE
+        ]
+        for k in expired:
+            _processed_email_signatures.pop(k, None)
+
+    last_seen = _processed_email_signatures.get(signature)
+    if last_seen is not None and (now - last_seen) < _EMAIL_SIG_CACHE_MAX_AGE:
+        return True
+
+    _processed_email_signatures[signature] = now
+    return False
+
+
+def _compute_attachments_hash() -> str:
+    """SHA-256 over the concatenation of attachment bytes, in multipart order.
+
+    Must mirror the Worker's calculateBodyHash. Each file stream is rewound
+    after reading so the route handler can read it again.
+    """
+    h = hashlib.sha256()
+    for _key, file_storage in request.files.items():
+        data = file_storage.read()
+        h.update(data)
+        try:
+            file_storage.seek(0)
+        except Exception:
+            pass
+    return h.hexdigest()
+
+
 def verify_signature(f):
     """
     Decorator to verify HMAC-SHA256 signature from Cloudflare Worker.
-    Also validates timestamp to prevent replay attacks.
+
+    Validates, in order:
+    - presence of signature and timestamp headers
+    - timestamp freshness (5-minute window, rejects replays and future stamps)
+    - body hash: attachments must match the X-Email-Body-Hash header
+    - HMAC over timestamp:processor_id:from:body_hash
+    - single-use: the exact signature must not have been seen before
     """
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -115,12 +174,26 @@ def verify_signature(f):
             current_app.logger.error(f"Secret configuration error: {e}")
             return jsonify({"error": "Server configuration error"}), 500
 
-        # 5. Verify HMAC-SHA256
-        # Payload construction must match Worker: timestamp:processor_id:from
+        # 5. Verify body hash so attachments are bound to the signature
+        #    (prevents swapping file contents on a replayed request).
         processor_id = request.form.get("processor_id", "")
         sender = request.form.get("from", "")
 
-        message = f"{timestamp_str}:{processor_id}:{sender}"
+        body_hash_header = request.headers.get("X-Email-Body-Hash", "")
+        if not body_hash_header:
+            current_app.logger.warning("Email webhook called without body hash")
+            return jsonify({"error": "Missing body hash"}), 401
+
+        computed_body_hash = _compute_attachments_hash()
+        if not hmac.compare_digest(body_hash_header, computed_body_hash):
+            current_app.logger.warning(
+                f"Body hash mismatch: {safe_log_sender(sender, processor_id)}"
+            )
+            return jsonify({"error": "Invalid body hash"}), 403
+
+        # 6. Verify HMAC-SHA256
+        # Payload construction must match Worker: timestamp:processor_id:from:body_hash
+        message = f"{timestamp_str}:{processor_id}:{sender}:{body_hash_header}"
 
         # Compute expected signature
         mac = hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256)
@@ -133,6 +206,13 @@ def verify_signature(f):
             )
             return jsonify({"error": "Invalid signature"}), 403
 
+        # 7. Single-use: reject replays of an already-seen signature within the window.
+        if _is_replayed_email_signature(signature):
+            current_app.logger.warning(
+                f"Replayed email webhook ignored: {safe_log_sender(sender, processor_id)}"
+            )
+            return jsonify({"error": "Duplicate request"}), 409
+
         return f(*args, **kwargs)
     return decorated_function
 
@@ -141,14 +221,10 @@ def verify_signature(f):
 
 @integrations_bp.route("/mailbox/<mailbox_id>/integrations", methods=["GET"])
 def index(mailbox_id: str):
-    # Ensure access
-    # We rely on 'mailbox' blueprint's before_request? No, this is a new blueprint.
-    # We need to check ownership/permission.
-    # Re-use mailbox access logic or check against session.
-    # For now, simplistic check:
-    mailbox = get_mailbox(mailbox_id) # This methods checks owner implicitly via request context/session?
-    # get_mailbox calls _current_owner, which gets from flask.g (set by auth middleware).
-    
+    # Ownership is enforced by get_mailbox -> _current_owner, which derives the
+    # owner_id from the authenticated session (flask.g), never from the URL.
+    mailbox = get_mailbox(mailbox_id)
+
     if not mailbox or not mailbox.get("id"):
         abort(404)
 
@@ -323,8 +399,10 @@ def inbound_email():
 
     # We iterate files
     for key, file_storage in request.files.items():
-        filename = file_storage.filename
-        
+        # Sanitize the attachment name before using it in a storage key to
+        # prevent path traversal (e.g. "../../other_processor/secret.pdf").
+        filename = secure_filename(file_storage.filename or "") or f"attachment_{key}"
+
         # Validate file size before reading (max 32MB)
         if file_storage.content_length and file_storage.content_length > 32 * 1024 * 1024:
             current_app.logger.warning(f"File {sanitize_path(filename)} exceeds 32MB limit, skipping")

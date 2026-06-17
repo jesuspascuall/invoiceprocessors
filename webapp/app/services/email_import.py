@@ -52,26 +52,18 @@ def get_email_config(
     if not ensure_exists:
         return None
 
-    # 2. Create if missing (and ensure_exists=True)
-    # We need owner_id to create
+    # 2. Create if missing (ensure_exists=True). Creation needs an owner_id;
+    #    callers normally pass it from the request context. As a fallback, look
+    #    it up from the processor record so we assign the correct owner.
     if not owner_id:
-        # If owner_id is not provided, we might need to fetch it from processor_info
-        # to ensure we assign the correct owner.
         try:
-            # We assume get_one checks permissions if owner_id was passed, 
-            # but if owner_id is None here, we need to find the processor's owner.
-            # However, typical usage should pass owner_id from context.
-            # If internal call, we might trust caller or need to look it up.
-            # Let's force requirement of owner_id for creation safety, 
-            # unless we lookup.
-            proc = processor_info.get_one(processor_id, owner_id=None) # Look up without owner filter? 
-            # processor_info.get_one DOES require owner_id if we want to be safe, 
-            # but standard use case: user is logged in, owner_id is known.
+            proc = processor_info.get_one(processor_id, owner_id=None)
             if proc and proc.get("owner_id"):
                 owner_id = proc["owner_id"]
-        except:
+        except Exception:
             pass
-            
+
+
     if not owner_id:
         raise ValueError("owner_id is required to create email configuration")
 
@@ -207,9 +199,8 @@ def get_processor_by_email_address(email_address: str) -> Dict[str, Any] | None:
         rows = resp.data or []
         if rows:
             return rows[0]
-            
-        # Fallback: regex search or partial match if needed?
-        # For now exact match is expected. Cloudflare routing should be exact.
+
+        # Exact match only; Cloudflare Email Routing always delivers the full address.
         return None
     except Exception:
         return None
@@ -226,7 +217,7 @@ def get_config_by_processor_id_internal(processor_id: str) -> Dict[str, Any] | N
     try:
         resp = sb.table("processor_email_config").select("*").eq("processor_id", processor_id).limit(1).execute()
         return (resp.data or [])[0] if resp.data else None
-    except:
+    except Exception:
         return None
 
 

@@ -1,8 +1,10 @@
 # Development Scripts
 
-Este directorio contiene scripts útiles para desarrollo y testing.
+This directory contains convenience scripts to spin up the local development
+environment. **They are not required for the application to work**, they only
+make it easier to start the services (Redis, Celery, Flask) locally.
 
-## Inicio Rápido de Servicios
+## Quick Start of Services
 
 ### Windows
 ```bash
@@ -15,78 +17,64 @@ chmod +x scripts/start_dev_services.sh
 ./scripts/start_dev_services.sh
 ```
 
-Este script:
-- ✅ Verifica que Redis esté corriendo
-- ✅ Verifica el entorno virtual
-- ✅ Inicia Celery Worker con todas las colas configuradas
-- ✅ Inicia Flask App
+This script:
+- ✅ Checks that Redis is running
+- ✅ Checks the virtual environment
+- ✅ Starts the Celery Worker with all configured queues
+- ✅ Starts the Flask App
 
-## Scripts Disponibles
+## Available Scripts
 
 ### `start_dev_services.bat / .sh`
-Inicia todos los servicios necesarios para desarrollo local:
-- Celery Worker (con colas: manual_queue, email_queue, celery)
-- Flask Application (puerto 5000)
+Starts all services required for local development:
+- Celery Worker (with queues: manual_queue, email_queue, celery)
+- Flask Application (port 5000)
 
-**Prerequisitos**:
-- Redis corriendo (opciones):
-  - **Docker** (recomendado): `docker run -d --name redis-dev -p 6380:6379 redis:latest`
-  - Nativo: `redis-server --port 6380`
-- Entorno virtual creado en la raíz del proyecto (`.venv`)
+**Prerequisites**:
+- Redis running (see `redis-docker.bat` below, options):
+  - **Docker** (recommended): `docker run -d --name redis-dev -p 6380:6379 redis:latest`
+  - Native: `redis-server --port 6380`
+- Virtual environment created at the project root (`.venv`)
 
-### `test_email_import.py`
-Testea el webhook de importación de emails localmente.
+### `redis-docker.bat` (Windows)
+Manages the development Redis container in Docker.
 
-**Uso básico**:
+**Usage**:
 ```bash
-python scripts/test_email_import.py <processor_id> <archivo.pdf>
+.\scripts\redis-docker.bat [command]
 ```
 
-**Opciones**:
-```bash
-python scripts/test_email_import.py abc-123 invoice.pdf \
-  --url http://localhost:5000/api/webhooks/email/inbound \
-  --sender test@example.com \
-  --secret "change-me-in-prod"
-```
+**Available commands**:
+- `install`   - Create and start Redis container (first time)
+- `start`     - Start existing container
+- `stop`      - Stop container
+- `restart`   - Restart container
+- `status`    - View container status
+- `logs`      - View Redis logs
+- `uninstall` - Remove container completely
 
-**Parámetros**:
-- `processor_id`: UUID del processor a usar
-- `archivo.pdf`: Ruta al archivo de factura a procesar
-- `--url`: URL del webhook (default: localhost:5000)
-- `--sender`: Email del remitente (default: test@example.com)
-- `--secret`: Secret HMAC (default: usa EMAIL_WEBHOOK_SECRET de .env)
+## Local Startup Flow
 
-### `toggle_email.py`
-Habilita/deshabilita la integración de email para un processor.
+1. **Start Redis**:
 
-**Uso**:
-```bash
-python scripts/toggle_email.py <processor_id> [enable|disable]
-```
-
-## Flujo de Testing Local
-
-1. **Iniciar Redis**:
-
-   **Opción A - Docker (recomendado)**:
+   **Option A - Docker (recommended)**:
    ```bash
-   # Primera vez
-   docker run -d --name redis-dev -p 6380:6379 redis:latest
+   # First time
+   .\scripts\redis-docker.bat install
 
-   # Días posteriores (si ya existe el contenedor)
-   docker start redis-dev
+   # Later days (if the container already exists)
+   .\scripts\redis-docker.bat start
 
-   # Verificar
-   docker exec redis-dev redis-cli ping
+   # Verify
+   .\scripts\redis-docker.bat status
    ```
 
-   **Opción B - Nativo**:
+   **Option B - Native**:
    ```bash
    redis-server --port 6380
    ```
 
-2. **Iniciar servicios** (Celery + Flask):
+2. **Start services** (Celery + Flask):
    ```bash
    # Windows
    .\scripts\start_dev_services.bat
@@ -95,74 +83,53 @@ python scripts/toggle_email.py <processor_id> [enable|disable]
    ./scripts/start_dev_services.sh
    ```
 
-3. **Habilitar email import** para un processor:
-   ```bash
-   python scripts/toggle_email.py <processor_id> enable
-   ```
-
-4. **Enviar test email**:
-   ```bash
-   python scripts/test_email_import.py <processor_id> path/to/invoice.pdf
-   ```
-
-5. **Verificar resultados**:
-   - Logs de Flask (ventana "Flask App")
-   - Logs de Celery (ventana "Celery Worker")
-   - Base de datos (tabla `email_import_history`)
-   - Storage (bucket `invoices` → `incoming_emails/`)
-
 ## Troubleshooting
 
-### Redis no conecta
+### Redis won't connect
 ```bash
-# Verificar que Redis está corriendo (Docker)
+# Check that Redis is running (Docker)
 docker exec redis-dev redis-cli ping
-# Debería retornar: PONG
+# Should return: PONG
 
-# Si no está corriendo (Docker):
-docker start redis-dev
+# If it's not running (Docker):
+.\scripts\redis-docker.bat start
 
-# O crear nuevo contenedor:
-docker run -d --name redis-dev -p 6380:6379 redis:latest
+# Or create a new container:
+.\scripts\redis-docker.bat install
 
-# Verificar logs:
-docker logs redis-dev
+# Check logs:
+.\scripts\redis-docker.bat logs
 ```
 
-### Celery no procesa tareas
+### Celery doesn't process tasks
 ```bash
-# Verificar colas en Redis
+# Check queues in Redis
 redis-cli -p 6380
 > KEYS *
 > LLEN manual_queue
 > LLEN email_queue
 ```
 
-### Worker no inicia
+### Worker won't start
 
 **Error: AttributeError: Can't get local object 'celery_init_app.<locals>.FlaskTask'**
 
-Este es un problema conocido de Celery en Windows. Solución: usa `--pool=solo`
+This is a known Celery issue on Windows. Solution: use `--pool=solo`
 
 ```bash
-# Verificar que estás en el directorio correcto
+# Check that you are in the correct directory
 cd webapp
 
-# Activar entorno virtual
+# Activate virtual environment
 .venv\Scripts\activate  # Windows
 source .venv/bin/activate  # Linux/Mac
 
-# Iniciar manualmente con debug
-# Windows (DEBE usar --pool=solo)
+# Start manually with debug
+# Windows (MUST use --pool=solo)
 celery -A make_celery.celery_app worker --loglevel=debug -Q manual_queue,email_queue,celery --pool=solo
 
-# Linux/Mac (puede usar el pool por defecto)
+# Linux/Mac (can use the default pool)
 celery -A make_celery.celery_app worker --loglevel=debug -Q manual_queue,email_queue,celery
 ```
 
-**Nota sobre Windows**: El pool `solo` procesa tareas de una en una (single worker). Para desarrollo local esto es más que suficiente. En producción Linux puedes usar `prefork` (múltiples workers) sin problemas.
-
-### Webhook retorna 401/403
-- Verificar que `EMAIL_WEBHOOK_SECRET` en `.env` coincide con el secret usado en el test
-- Por defecto: `"change-me-in-prod"`
-- El script usa este valor si no se especifica `--secret`
+**Note about Windows**: The `solo` pool processes tasks one at a time (single worker). For local development this is more than enough. On production Linux you can use `prefork` (multiple workers) without issues.

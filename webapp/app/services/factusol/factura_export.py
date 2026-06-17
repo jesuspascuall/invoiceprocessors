@@ -29,24 +29,24 @@ logger = logging.getLogger(__name__)
 # Table names
 FACTURA_EXPORT_TABLE = "factusol_factura_export"
 
-# Mapping of invoice fields to Factusol F_FAR (factura recibida cabecera)
+# Mapping of invoice fields to Factusol F_FAR (received invoice header)
 INVOICE_TO_FACTURA_MAPPING = {
-    "invoice_number": "NUMFAR",    # Numero factura proveedor
-    "issue_date": "FECFAR",        # Fecha factura
-    "due_date": "FVCFAR",          # Fecha vencimiento
-    "net_total": "BASFAR",         # Base imponible
-    "tax_total": "IVAFAR",         # IVA
-    "total": "TOTFAR",             # Total factura
+    "invoice_number": "NUMFAR",    # Supplier invoice number
+    "issue_date": "FECFAR",        # Invoice date
+    "due_date": "FVCFAR",          # Due date
+    "net_total": "BASFAR",         # Taxable base
+    "tax_total": "IVAFAR",         # VAT
+    "total": "TOTFAR",             # Invoice total
 }
 
-# Mapping of invoice_items to Factusol F_LFR (lineas factura recibida)
+# Mapping of invoice_items to Factusol F_LFR (received invoice lines)
 LINE_TO_LINEA_MAPPING = {
-    "description": "DESLFR",       # Descripcion
-    "quantity": "CANLFR",          # Cantidad
-    "net_price": "PRELFR",         # Precio unitario sin IVA
-    "net_total": "TOTLFR",         # Importe linea sin IVA
-    "discount_rate": "DTOLFR",     # % Descuento linea
-    "vat_rate": "TIVLFR",          # Tipo IVA linea (%)
+    "description": "DESLFR",       # Description
+    "quantity": "CANLFR",          # Quantity
+    "net_price": "PRELFR",         # Unit price excluding VAT
+    "net_total": "TOTLFR",         # Line amount excluding VAT
+    "discount_rate": "DTOLFR",     # Line discount %
+    "vat_rate": "TIVLFR",          # Line VAT rate (%)
 }
 
 

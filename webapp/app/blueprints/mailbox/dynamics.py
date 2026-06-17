@@ -26,6 +26,7 @@ from flask import (
 )
 
 from app import limiter
+from app.auth_utils import current_supabase_user
 from app.services import dynamics
 from app.services.mailboxes import get_mailbox
 from app.utils.csrf import validate_csrf_token
@@ -34,8 +35,15 @@ dynamics_bp = Blueprint("dynamics", __name__)
 
 
 @dynamics_bp.before_request
-def check_csrf_for_mutations():
-    """Validate CSRF for POST/PUT/DELETE/PATCH requests."""
+def enforce_auth_and_csrf():
+    """Require an authenticated user and validate CSRF for mutations.
+
+    Every route here (including the OAuth callback, which carries the
+    sb-access-token cookie on the top-level redirect) needs a logged-in
+    user; otherwise owner_id would be None and, since the backend uses the
+    service-role key, any tenant's Dynamics config could be read/modified.
+    """
+    current_supabase_user(force=True)
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
         token = request.headers.get("X-CSRF-Token")
         if not validate_csrf_token(token):

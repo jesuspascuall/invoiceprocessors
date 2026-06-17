@@ -327,14 +327,14 @@ def mailbox_contactos_archivados_list_json(mailbox_id: str):
 
 @bp.get("/<mailbox_id>/contactos/<contact_id>/detalle.json")
 def mailbox_contact_detail_json(mailbox_id: str, contact_id: str):
-    """Retorna el detalle de un contacto específico (para el drawer/modal)."""
+    """Returns the detail of a specific contact (for the drawer/modal)."""
     owner_id, processor_id = _ctx(mailbox_id)
     try:
         try:
             cid_int = int(contact_id)
         except (ValueError, TypeError):
-            # Si el ID no es numérico, devolvemos objeto vacío o error según convenga.
-            # Aquí asumimos que si no es numérico no existe.
+            # If the ID is not numeric, return an empty object or error as appropriate.
+            # Here we assume that if it is not numeric it does not exist.
             return jsonify({"ok": True, "contact": None})
         
         contact = db_service.fetch_contact_by_id(

@@ -11,7 +11,7 @@ def health_check():
     """
     try:
         supabase = supabase_client()
-        supabase.table('processors').select('count').limit(1).execute()
+        supabase.table('processor_info').select('count').limit(1).execute()
         return jsonify({"status": "healthy"}), 200
     except Exception:
         return jsonify({"status": "unhealthy"}), 503

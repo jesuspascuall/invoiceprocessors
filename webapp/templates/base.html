@@ -18,7 +18,7 @@
     const SUPABASE_URL = "{{ SUPABASE_URL }}";
     const SUPABASE_ANON_KEY = "{{ SUPABASE_ANON_KEY }}";
     const supabase = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    // Exponer global en ventana para otras plantillas
+    // Expose globally on window for other templates
     window.supabase = supabase;
 
     const requireAuth = {{ 'true' if require_auth|default (true) else 'false' }};
@@ -118,12 +118,12 @@
       }
     });
 
-    // En páginas protegidas, si no hay sesión, redirige a /login
+    // On protected pages, if there is no session, redirect to /login
     if (requireAuth) {
       const session = await loadSession();
       if (!session) {
         const target = new URL("{{ url_for('auth.login') }}", window.location.origin);
-        // Añadimos redirect param para volver después de login
+        // Add a redirect param to return here after login
         target.searchParams.set('redirect', window.location.pathname + window.location.search);
         window.location.replace(target.toString());
       }

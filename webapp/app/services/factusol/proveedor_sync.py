@@ -33,15 +33,15 @@ SYNC_HISTORY_TABLE = "factusol_sync_history"
 
 # Mapping of Factusol proveedor fields to contact fields
 PROVEEDOR_TO_CONTACT_MAPPING = {
-    "NOFPRO": "name",           # Nombre fiscal
-    "CIFPRO": "tax_id",         # CIF/NIF
-    "DOMPRO": "address",        # Domicilio
-    "POBPRO": "city",           # Poblacion
-    "PROPRO": "province",       # Provincia
-    "CPOPRO": "postal_code",    # Codigo postal
-    "PAIPRO": "country",        # Pais
+    "NOFPRO": "name",           # Legal name
+    "CIFPRO": "tax_id",         # CIF/NIF (tax ID)
+    "DOMPRO": "address",        # Address
+    "POBPRO": "city",           # City
+    "PROPRO": "province",       # Province
+    "CPOPRO": "postal_code",    # Postal code
+    "PAIPRO": "country",        # Country
     "EMAPRO": "email",          # Email
-    "TELPRO": "contact_number", # Telefono
+    "TELPRO": "contact_number", # Phone
 }
 
 
@@ -109,7 +109,7 @@ def _proveedor_to_contact_data(proveedor: Dict[str, Any]) -> Dict[str, Any]:
             else:
                 contact_data[contact_field] = str(value).strip()
 
-    # Use nombre comercial as fallback for name
+    # Use trade name as fallback for name
     if not contact_data.get("name"):
         nocpro = proveedor.get("NOCPRO")
         if nocpro:

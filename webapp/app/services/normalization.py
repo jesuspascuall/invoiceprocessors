@@ -225,7 +225,7 @@ def normalize_invoice_number(value: Any) -> Optional[str]:
                 return coerced
     return None
 
-#Hay países que no usan 5 dígitos en postal code. Cuando amplie la app a esos paises habrá que cambiar esto.
+# Some countries don't use 5 digits for postal codes. When the app expands to those countries this will need to change.
 def normalize_postal_code(value: Any) -> Any:
     """Remove spaces from postal codes."""
     if not isinstance(value, str):

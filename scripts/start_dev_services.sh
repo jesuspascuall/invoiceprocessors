@@ -1,51 +1,51 @@
 #!/bin/bash
-# Script para iniciar todos los servicios necesarios para desarrollo local
-# Requiere: Redis, Python virtual environment
+# Script to start all services required for local development
+# Requires: Redis, Python virtual environment
 
 echo "===================================="
 echo " Invoice Processor - Dev Services"
 echo "===================================="
 echo ""
 
-# Verificar si Redis está corriendo
-echo "[1/3] Verificando Redis..."
+# Check whether Redis is running
+echo "[1/3] Checking Redis..."
 if ! redis-cli -p 6380 ping &> /dev/null; then
-    echo "[ERROR] Redis no esta corriendo en puerto 6380"
-    echo "Por favor inicia Redis con: redis-server --port 6380"
+    echo "[ERROR] Redis is not running on port 6380"
+    echo "Please start Redis with: redis-server --port 6380"
     echo ""
     exit 1
 fi
-echo "[OK] Redis esta corriendo"
+echo "[OK] Redis is running"
 echo ""
 
-# Verificar entorno virtual
-echo "[2/3] Verificando entorno virtual..."
+# Check virtual environment
+echo "[2/3] Checking virtual environment..."
 if [ ! -f "webapp/.venv/bin/activate" ]; then
-    echo "[ERROR] Entorno virtual no encontrado en webapp/.venv"
-    echo "Por favor ejecuta: cd webapp && python -m venv .venv"
+    echo "[ERROR] Virtual environment not found in webapp/.venv"
+    echo "Please run: cd webapp && python -m venv .venv"
     echo ""
     exit 1
 fi
-echo "[OK] Entorno virtual encontrado"
+echo "[OK] Virtual environment found"
 echo ""
 
-# Función para iniciar servicios
-echo "[3/3] Iniciando servicios..."
+# Start services
+echo "[3/3] Starting services..."
 echo ""
 
-# Celery Worker en background
-echo "Iniciando Celery Worker..."
+# Celery Worker in background
+echo "Starting Celery Worker..."
 cd webapp
 source .venv/bin/activate
 celery -A make_celery.celery_app worker --loglevel=info -Q manual_queue,email_queue,celery &
 CELERY_PID=$!
 cd ..
 
-# Esperar 2 segundos para que Celery se inicie
+# Wait 2 seconds for Celery to start
 sleep 2
 
-# Flask App en background
-echo "Iniciando Flask App..."
+# Flask App in background
+echo "Starting Flask App..."
 cd webapp
 python app.py &
 FLASK_PID=$!
@@ -53,27 +53,27 @@ cd ..
 
 echo ""
 echo "===================================="
-echo " Servicios iniciados correctamente"
+echo " Services started successfully"
 echo "===================================="
 echo ""
-echo "Servicios corriendo:"
+echo "Running services:"
 echo "  - Redis:        redis://localhost:6380"
-echo "  - Celery:       Worker con 3 colas (manual_queue, email_queue, celery) [PID: $CELERY_PID]"
+echo "  - Celery:       Worker with 3 queues (manual_queue, email_queue, celery) [PID: $CELERY_PID]"
 echo "  - Flask:        http://localhost:5000 [PID: $FLASK_PID]"
 echo ""
-echo "Para testear email import:"
-echo "  python scripts/test_email_import.py <processor_id> <archivo.pdf>"
+echo "To test email import:"
+echo "  python scripts/test_email_import.py <processor_id> <file.pdf>"
 echo ""
-echo "Para detener los servicios:"
+echo "To stop the services:"
 echo "  kill $CELERY_PID $FLASK_PID"
 echo ""
 
-# Guardar PIDs en archivo para fácil cleanup
+# Save PIDs to a file for easy cleanup
 echo "$CELERY_PID" > .dev_services.pid
 echo "$FLASK_PID" >> .dev_services.pid
 
-# Esperar a que el usuario termine
-trap "kill $CELERY_PID $FLASK_PID 2>/dev/null; rm -f .dev_services.pid; echo 'Servicios detenidos'; exit" INT TERM
+# Wait until the user terminates
+trap "kill $CELERY_PID $FLASK_PID 2>/dev/null; rm -f .dev_services.pid; echo 'Services stopped'; exit" INT TERM
 
-echo "Presiona Ctrl+C para detener todos los servicios..."
+echo "Press Ctrl+C to stop all services..."
 wait

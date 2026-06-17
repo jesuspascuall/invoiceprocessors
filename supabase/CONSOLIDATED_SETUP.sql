@@ -1,10 +1,36 @@
-create extension if not exists "pg_cron" with schema "pg_catalog";
+-- =====================================================================
+-- InvoiceProcessors — Consolidated Supabase setup script
+-- =====================================================================
+-- Run this ONCE in the Supabase SQL Editor of a FRESH project.
+-- It recreates the entire database needed to run the application:
+--   * extensions, tables, sequences, indexes, foreign keys
+--   * functions, triggers
+--   * Row Level Security (RLS) policies and role grants
+--   * Dynamics 365 and Factusol integration tables
+--   * Stripe webhook idempotency table + payment security hardening
+--   * cross-tenant security hardening (storage, anon access, payments)
+--   * the "invoices" Storage bucket
+--   * seed data for subscription_plans (REQUIRED for sign-up to work)
+--
+-- This file is the concatenation, in chronological order, of every file
+-- under supabase/migrations/, followed by the seed/storage section. It is
+-- the source of truth for a fresh deployment.
+--
+-- Requirements (managed Supabase already provides these): the auth and
+-- storage schemas, and the "vector" + "pg_trgm" extensions (available by
+-- default). pg_cron is NOT required (scheduling is done by Celery).
+--
+-- After running this, configure the backend .env (see .env.example) with
+-- SUPABASE_URL + SUPABASE_API_KEY (service role key).
+-- =====================================================================
+
+-- ===== 1/7 base schema (20260123111421_remote_schema.sql) =====
+-- pg_cron is optional (scheduling handled by Celery); enable via Dashboard > Database > Extensions if you ever need it.
 
 create extension if not exists "pg_trgm" with schema "extensions";
 
 create extension if not exists "vector" with schema "extensions";
 
-drop extension if exists "pg_net";
 
 create sequence "public"."contacts_id_seq";
 
@@ -202,7 +228,8 @@ alter table "public"."invoice_processing_status" enable row level security;
     "id_user" integer not null,
     "processor_identity_id" uuid,
     "custom_fields" jsonb default '{}'::jsonb,
-    "total_discount" numeric
+    "total_discount" numeric,
+    "type_invoice" text
       );
 
 
@@ -2467,3 +2494,792 @@ using ((bucket_id = 'invoices'::text));
 
 
 
+
+
+-- ===== 2/7 Dynamics integration (20260125000000_dynamics_integration.sql) =====
+-- ============================================================
+-- DYNAMICS 365 BUSINESS CENTRAL INTEGRATION TABLES
+-- Migration: 20260125000000_dynamics_integration.sql
+-- ============================================================
+
+-- 1. Main configuration per processor
+create table "public"."processor_dynamics_config" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- OAuth tokens (encrypted at application level)
+    "access_token" text,
+    "refresh_token" text,
+    "token_expires_at" timestamp with time zone,
+
+    -- BC connection info
+    "tenant_id" text,
+    "environment_name" text default 'Production'::text,
+    "company_id" text,
+    "company_name" text,
+
+    -- Feature toggles
+    "enabled" boolean not null default false,
+    "vendor_sync_enabled" boolean not null default false,
+    "invoice_export_enabled" boolean not null default false,
+
+    -- Webhook subscription
+    "webhook_subscription_id" text,
+    "webhook_client_state" text,
+    "webhook_expires_at" timestamp with time zone,
+
+    -- Sync metadata
+    "last_vendor_sync_at" timestamp with time zone,
+    "last_full_sync_at" timestamp with time zone,
+    "last_invoice_export_at" timestamp with time zone,
+
+    -- Stats
+    "total_vendors_synced" bigint default 0,
+    "total_invoices_exported" bigint default 0,
+
+    "created_at" timestamp with time zone not null default now(),
+    "updated_at" timestamp with time zone not null default now(),
+
+    constraint "processor_dynamics_config_pkey" primary key ("id"),
+    constraint "processor_dynamics_config_processor_id_key" unique ("processor_id")
+);
+
+alter table "public"."processor_dynamics_config" enable row level security;
+
+
+-- 2. Mapeo de vendors BC <-> contacts
+create table "public"."dynamics_vendor_mapping" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- BC vendor info
+    "bc_vendor_id" text not null,
+    "bc_vendor_number" text,
+    "bc_vendor_name" text,
+    "bc_last_modified" timestamp with time zone,
+    "bc_deleted" boolean default false,
+
+    -- Local contact
+    "contact_id" bigint,
+
+    -- Sync metadata
+    "last_synced_at" timestamp with time zone default now(),
+    "sync_source" text default 'webhook'::text,
+
+    "created_at" timestamp with time zone not null default now(),
+    "updated_at" timestamp with time zone not null default now(),
+
+    constraint "dynamics_vendor_mapping_pkey" primary key ("id"),
+    constraint "dynamics_vendor_mapping_processor_vendor_key" unique ("processor_id", "bc_vendor_id"),
+    constraint "dynamics_vendor_mapping_contact_id_fkey" foreign key ("contact_id") references "public"."contacts"("id") on delete set null
+);
+
+alter table "public"."dynamics_vendor_mapping" enable row level security;
+
+
+-- 3. Invoice export tracking
+create table "public"."dynamics_invoice_export" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- Local invoice
+    "invoice_id" integer not null,
+
+    -- BC purchase invoice
+    "bc_purchase_invoice_id" text,
+    "bc_document_number" text,
+
+    -- Status tracking
+    "status" text not null default 'pending'::text,
+    "error_message" text,
+    "error_code" text,
+
+    -- Retry logic
+    "export_attempts" integer default 0,
+    "last_attempt_at" timestamp with time zone,
+    "next_retry_at" timestamp with time zone,
+
+    -- Timestamps
+    "exported_at" timestamp with time zone,
+    "created_at" timestamp with time zone not null default now(),
+    "updated_at" timestamp with time zone not null default now(),
+
+    constraint "dynamics_invoice_export_pkey" primary key ("id"),
+    constraint "dynamics_invoice_export_processor_invoice_key" unique ("processor_id", "invoice_id"),
+    constraint "dynamics_invoice_export_invoice_id_fkey" foreign key ("invoice_id") references "public"."invoices"("id") on delete cascade
+);
+
+alter table "public"."dynamics_invoice_export" enable row level security;
+
+
+-- 4. Sync history
+create table "public"."dynamics_sync_history" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- Sync info
+    "sync_type" text not null,
+    "status" text not null,
+
+    -- Metrics
+    "items_processed" integer default 0,
+    "items_succeeded" integer default 0,
+    "items_failed" integer default 0,
+
+    -- Error details
+    "error_message" text,
+    "error_details" jsonb,
+
+    -- Timing
+    "started_at" timestamp with time zone not null default now(),
+    "completed_at" timestamp with time zone,
+    "duration_ms" integer,
+
+    constraint "dynamics_sync_history_pkey" primary key ("id")
+);
+
+alter table "public"."dynamics_sync_history" enable row level security;
+
+
+-- 5. Campos disponibles de BC (cache de $metadata)
+create table "public"."dynamics_available_fields" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    "entity_type" text not null,
+    "field_name" text not null,
+    "field_type" text,
+    "is_standard" boolean default true,
+
+    "last_fetched_at" timestamp with time zone default now(),
+
+    constraint "dynamics_available_fields_pkey" primary key ("id"),
+    constraint "dynamics_available_fields_processor_entity_field_key" unique ("processor_id", "entity_type", "field_name")
+);
+
+alter table "public"."dynamics_available_fields" enable row level security;
+
+
+-- 6. Mapeo de campos personalizados
+create table "public"."dynamics_field_mapping" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- Source (app)
+    "source_entity" text not null,
+    "source_field" text not null,
+
+    -- Target (BC)
+    "target_entity" text not null,
+    "target_field" text not null,
+
+    -- Transform
+    "transform_type" text default 'none'::text,
+    "transform_config" jsonb,
+
+    "enabled" boolean default true,
+    "created_at" timestamp with time zone not null default now(),
+    "updated_at" timestamp with time zone not null default now(),
+
+    constraint "dynamics_field_mapping_pkey" primary key ("id"),
+    constraint "dynamics_field_mapping_processor_source_key" unique ("processor_id", "source_entity", "source_field")
+);
+
+alter table "public"."dynamics_field_mapping" enable row level security;
+
+
+-- ============================================================
+-- INDICES
+-- ============================================================
+
+create index "idx_dynamics_config_processor" on "public"."processor_dynamics_config" using btree ("processor_id");
+create index "idx_dynamics_config_enabled" on "public"."processor_dynamics_config" using btree ("enabled") where ("enabled" = true);
+create index "idx_dynamics_config_webhook_sub" on "public"."processor_dynamics_config" using btree ("webhook_subscription_id") where ("webhook_subscription_id" is not null);
+
+create index "idx_dynamics_vendor_mapping_processor" on "public"."dynamics_vendor_mapping" using btree ("processor_id");
+create index "idx_dynamics_vendor_mapping_contact" on "public"."dynamics_vendor_mapping" using btree ("contact_id");
+create index "idx_dynamics_vendor_mapping_bc_vendor" on "public"."dynamics_vendor_mapping" using btree ("processor_id", "bc_vendor_id");
+
+create index "idx_dynamics_invoice_export_processor" on "public"."dynamics_invoice_export" using btree ("processor_id");
+create index "idx_dynamics_invoice_export_status" on "public"."dynamics_invoice_export" using btree ("status") where ("status" in ('pending', 'failed'));
+create index "idx_dynamics_invoice_export_invoice" on "public"."dynamics_invoice_export" using btree ("invoice_id");
+
+create index "idx_dynamics_sync_history_processor" on "public"."dynamics_sync_history" using btree ("processor_id");
+create index "idx_dynamics_sync_history_started" on "public"."dynamics_sync_history" using btree ("started_at" desc);
+
+create index "idx_dynamics_available_fields_processor" on "public"."dynamics_available_fields" using btree ("processor_id", "entity_type");
+
+create index "idx_dynamics_field_mapping_processor" on "public"."dynamics_field_mapping" using btree ("processor_id");
+create index "idx_dynamics_field_mapping_source" on "public"."dynamics_field_mapping" using btree ("processor_id", "source_entity");
+
+
+-- ============================================================
+-- ROW LEVEL SECURITY POLICIES
+-- ============================================================
+
+create policy "Users can access their own dynamics config"
+on "public"."processor_dynamics_config" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own vendor mappings"
+on "public"."dynamics_vendor_mapping" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own invoice exports"
+on "public"."dynamics_invoice_export" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own sync history"
+on "public"."dynamics_sync_history" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own available fields"
+on "public"."dynamics_available_fields" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own field mappings"
+on "public"."dynamics_field_mapping" for all
+using (auth.uid() = owner_id);
+
+
+-- ============================================================
+-- TRIGGERS for updated_at
+-- ============================================================
+
+create or replace function "public"."update_dynamics_updated_at"()
+returns trigger
+language plpgsql
+as $$
+begin
+    new.updated_at = now();
+    return new;
+end;
+$$;
+
+create trigger "trg_dynamics_config_updated"
+    before update on "public"."processor_dynamics_config"
+    for each row execute function "public"."update_dynamics_updated_at"();
+
+create trigger "trg_dynamics_vendor_mapping_updated"
+    before update on "public"."dynamics_vendor_mapping"
+    for each row execute function "public"."update_dynamics_updated_at"();
+
+create trigger "trg_dynamics_invoice_export_updated"
+    before update on "public"."dynamics_invoice_export"
+    for each row execute function "public"."update_dynamics_updated_at"();
+
+create trigger "trg_dynamics_field_mapping_updated"
+    before update on "public"."dynamics_field_mapping"
+    for each row execute function "public"."update_dynamics_updated_at"();
+
+
+-- ===== 3/7 Factusol integration (20260129000000_factusol_integration.sql) =====
+-- ============================================================
+-- FACTUSOL CLOUD INTEGRATION TABLES
+-- Migration: 20260129000000_factusol_integration.sql
+-- API DELSOL (https://api.sdelsol.com)
+-- ============================================================
+
+-- 1. Main configuration per processor
+create table "public"."processor_factusol_config" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- API credentials (encrypted at application level)
+    "codigo_fabricante" text,
+    "api_email" text,
+    "api_password" text,  -- encrypted
+
+    -- Bearer token (encrypted at application level)
+    "access_token" text,
+    "token_obtained_at" timestamp with time zone,
+    "token_expires_at" timestamp with time zone,
+
+    -- Selected company
+    "empresa_id" text,
+    "empresa_nombre" text,
+
+    -- Feature toggles
+    "enabled" boolean not null default false,
+    "proveedor_sync_enabled" boolean not null default false,
+    "factura_export_enabled" boolean not null default false,
+
+    -- Sync metadata
+    "last_proveedor_sync_at" timestamp with time zone,
+    "last_factura_export_at" timestamp with time zone,
+
+    -- Stats
+    "total_proveedores_synced" bigint default 0,
+    "total_facturas_exported" bigint default 0,
+
+    "created_at" timestamp with time zone not null default now(),
+    "updated_at" timestamp with time zone not null default now(),
+
+    constraint "processor_factusol_config_pkey" primary key ("id"),
+    constraint "processor_factusol_config_processor_id_key" unique ("processor_id")
+);
+
+alter table "public"."processor_factusol_config" enable row level security;
+
+
+-- 2. Mapeo de proveedores Factusol <-> contacts
+create table "public"."factusol_proveedor_mapping" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- Factusol supplier info
+    "factusol_proveedor_codigo" text not null,  -- CODPRO
+    "factusol_proveedor_nombre" text,            -- NOFPRO
+
+    -- Local contact
+    "contact_id" bigint,
+
+    -- Sync metadata
+    "last_synced_at" timestamp with time zone default now(),
+    "factusol_deleted" boolean default false,
+
+    "created_at" timestamp with time zone not null default now(),
+    "updated_at" timestamp with time zone not null default now(),
+
+    constraint "factusol_proveedor_mapping_pkey" primary key ("id"),
+    constraint "factusol_proveedor_mapping_processor_proveedor_key" unique ("processor_id", "factusol_proveedor_codigo"),
+    constraint "factusol_proveedor_mapping_contact_id_fkey" foreign key ("contact_id") references "public"."contacts"("id") on delete set null
+);
+
+alter table "public"."factusol_proveedor_mapping" enable row level security;
+
+
+-- 3. Invoice export tracking to Factusol
+create table "public"."factusol_factura_export" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- Local invoice
+    "invoice_id" integer not null,
+
+    -- Factusol received invoice (F_FAR)
+    "factusol_factura_id" text,
+    "factusol_numero_documento" text,
+
+    -- Status tracking
+    "status" text not null default 'pending'::text,
+    "error_message" text,
+    "error_code" text,
+
+    -- Retry logic
+    "export_attempts" integer default 0,
+    "last_attempt_at" timestamp with time zone,
+    "next_retry_at" timestamp with time zone,
+
+    -- Timestamps
+    "exported_at" timestamp with time zone,
+    "created_at" timestamp with time zone not null default now(),
+    "updated_at" timestamp with time zone not null default now(),
+
+    constraint "factusol_factura_export_pkey" primary key ("id"),
+    constraint "factusol_factura_export_processor_invoice_key" unique ("processor_id", "invoice_id"),
+    constraint "factusol_factura_export_invoice_id_fkey" foreign key ("invoice_id") references "public"."invoices"("id") on delete cascade
+);
+
+alter table "public"."factusol_factura_export" enable row level security;
+
+
+-- 4. Sync history
+create table "public"."factusol_sync_history" (
+    "id" uuid not null default gen_random_uuid(),
+    "processor_id" uuid not null,
+    "owner_id" uuid not null,
+
+    -- Sync info
+    "sync_type" text not null,  -- 'manual', 'cron', 'reconciliation'
+    "status" text not null,     -- 'started', 'completed', 'partial', 'failed'
+
+    -- Metrics
+    "items_processed" integer default 0,
+    "items_succeeded" integer default 0,
+    "items_failed" integer default 0,
+
+    -- Error details
+    "error_message" text,
+    "error_details" jsonb,
+
+    -- Timing
+    "started_at" timestamp with time zone not null default now(),
+    "completed_at" timestamp with time zone,
+    "duration_ms" integer,
+
+    constraint "factusol_sync_history_pkey" primary key ("id")
+);
+
+alter table "public"."factusol_sync_history" enable row level security;
+
+
+-- ============================================================
+-- INDICES
+-- ============================================================
+
+create index "idx_factusol_config_processor" on "public"."processor_factusol_config" using btree ("processor_id");
+create index "idx_factusol_config_enabled" on "public"."processor_factusol_config" using btree ("enabled") where ("enabled" = true);
+
+create index "idx_factusol_proveedor_mapping_processor" on "public"."factusol_proveedor_mapping" using btree ("processor_id");
+create index "idx_factusol_proveedor_mapping_contact" on "public"."factusol_proveedor_mapping" using btree ("contact_id");
+create index "idx_factusol_proveedor_mapping_codigo" on "public"."factusol_proveedor_mapping" using btree ("processor_id", "factusol_proveedor_codigo");
+
+create index "idx_factusol_factura_export_processor" on "public"."factusol_factura_export" using btree ("processor_id");
+create index "idx_factusol_factura_export_status" on "public"."factusol_factura_export" using btree ("status") where ("status" in ('pending', 'failed'));
+create index "idx_factusol_factura_export_invoice" on "public"."factusol_factura_export" using btree ("invoice_id");
+
+create index "idx_factusol_sync_history_processor" on "public"."factusol_sync_history" using btree ("processor_id");
+create index "idx_factusol_sync_history_started" on "public"."factusol_sync_history" using btree ("started_at" desc);
+
+
+-- ============================================================
+-- ROW LEVEL SECURITY POLICIES
+-- ============================================================
+
+create policy "Users can access their own factusol config"
+on "public"."processor_factusol_config" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own proveedor mappings"
+on "public"."factusol_proveedor_mapping" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own factura exports"
+on "public"."factusol_factura_export" for all
+using (auth.uid() = owner_id);
+
+create policy "Users can access their own factusol sync history"
+on "public"."factusol_sync_history" for all
+using (auth.uid() = owner_id);
+
+
+-- ============================================================
+-- TRIGGERS for updated_at
+-- ============================================================
+
+-- Reuse function if exists from dynamics migration, otherwise create
+create or replace function "public"."update_factusol_updated_at"()
+returns trigger
+language plpgsql
+as $$
+begin
+    new.updated_at = now();
+    return new;
+end;
+$$;
+
+create trigger "trg_factusol_config_updated"
+    before update on "public"."processor_factusol_config"
+    for each row execute function "public"."update_factusol_updated_at"();
+
+create trigger "trg_factusol_proveedor_mapping_updated"
+    before update on "public"."factusol_proveedor_mapping"
+    for each row execute function "public"."update_factusol_updated_at"();
+
+create trigger "trg_factusol_factura_export_updated"
+    before update on "public"."factusol_factura_export"
+    for each row execute function "public"."update_factusol_updated_at"();
+
+
+-- ===== 4/7 Dynamics fixes (20260130000000_dynamics_fixes.sql) =====
+-- ============================================================
+-- DYNAMICS 365 BUSINESS CENTRAL INTEGRATION FIXES
+-- Migration: 20260130000000_dynamics_fixes.sql
+--
+-- Fixes:
+-- 1. Atomic increment function for sync stats (race condition fix)
+-- 2. FK constraint to processors table
+-- ============================================================
+
+-- 1. Create atomic increment function for sync stats
+-- This prevents race conditions when multiple workers update stats simultaneously
+create or replace function "public"."increment_dynamics_sync_stats"(
+    p_processor_id uuid,
+    p_vendors_synced integer default 0,
+    p_invoices_exported integer default 0
+)
+returns boolean
+language plpgsql
+security definer
+as $$
+begin
+    update public.processor_dynamics_config
+    set
+        total_vendors_synced = coalesce(total_vendors_synced, 0) + p_vendors_synced,
+        total_invoices_exported = coalesce(total_invoices_exported, 0) + p_invoices_exported,
+        updated_at = now()
+    where processor_id = p_processor_id;
+
+    return found;
+end;
+$$;
+
+-- Grant execute to service role only (for Celery tasks)
+revoke all on function "public"."increment_dynamics_sync_stats" from public;
+grant execute on function "public"."increment_dynamics_sync_stats" to service_role;
+
+
+-- 2. Add FK constraint to processors table (if processors table exists)
+-- This ensures processor_dynamics_config rows are linked to valid processors
+do $$
+begin
+    -- Check if processors table exists before adding FK
+    if exists (
+        select 1 from information_schema.tables
+        where table_schema = 'public' and table_name = 'processors'
+    ) then
+        -- Add FK if not already exists
+        if not exists (
+            select 1 from information_schema.table_constraints
+            where constraint_name = 'processor_dynamics_config_processor_id_fkey'
+            and table_name = 'processor_dynamics_config'
+        ) then
+            alter table "public"."processor_dynamics_config"
+            add constraint "processor_dynamics_config_processor_id_fkey"
+            foreign key ("processor_id")
+            references "public"."processors"("id")
+            on delete cascade;
+        end if;
+    end if;
+end;
+$$;
+
+
+-- 3. Add index for faster webhook subscription lookups by client_state
+-- (used in webhook validation)
+create index if not exists "idx_dynamics_config_webhook_state"
+on "public"."processor_dynamics_config" using btree ("webhook_client_state")
+where ("webhook_client_state" is not null);
+
+
+-- ===== 5/7 Factusol atomic increment (20260130000000_factusol_atomic_increment.sql) =====
+-- ============================================================
+-- FACTUSOL ATOMIC INCREMENT FUNCTION
+-- Migration: 20260130000000_factusol_atomic_increment.sql
+-- Fixes race condition in increment_sync_stats
+-- ============================================================
+
+-- Function to atomically increment sync statistics
+create or replace function "public"."factusol_increment_sync_stats"(
+    p_processor_id uuid,
+    p_proveedores_synced bigint default 0,
+    p_facturas_exported bigint default 0
+)
+returns boolean
+language plpgsql
+security definer
+as $$
+begin
+    update "public"."processor_factusol_config"
+    set
+        "total_proveedores_synced" = coalesce("total_proveedores_synced", 0) + p_proveedores_synced,
+        "total_facturas_exported" = coalesce("total_facturas_exported", 0) + p_facturas_exported,
+        "updated_at" = now()
+    where "processor_id" = p_processor_id;
+
+    return found;
+end;
+$$;
+
+-- Grant execute permission to authenticated users and service role
+grant execute on function "public"."factusol_increment_sync_stats"(uuid, bigint, bigint) to authenticated;
+grant execute on function "public"."factusol_increment_sync_stats"(uuid, bigint, bigint) to service_role;
+
+
+-- ===== 6/7 Security fixes (20260131000000_security_fixes.sql) =====
+-- Migration: Security fixes for payment system vulnerabilities
+-- Date: 2026-01-31
+-- Fixes:
+--   1. CRITICAL: Revoke public execute permissions on sensitive RPC functions
+--   2. CRITICAL: Restrict profiles UPDATE policy to only allow 'language' column updates
+--   3. HIGH: Create table for webhook idempotency tracking
+
+-- ============================================================================
+-- FIX #1: Revoke public execute permissions on sensitive RPC functions
+-- ============================================================================
+-- These functions should only be callable by the service_role (backend)
+-- Not by authenticated users directly via the Supabase client
+
+REVOKE EXECUTE ON FUNCTION public.handle_successful_payment(uuid, uuid, text, text, numeric, boolean, date) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION public.handle_successful_payment(uuid, uuid, text, text, numeric, boolean, date) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.handle_successful_payment(uuid, uuid, text, text, numeric, boolean, date) FROM public;
+
+REVOKE EXECUTE ON FUNCTION public.handle_subscription_downgrade(uuid, uuid, uuid) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION public.handle_subscription_downgrade(uuid, uuid, uuid) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.handle_subscription_downgrade(uuid, uuid, uuid) FROM public;
+
+REVOKE EXECUTE ON FUNCTION public.increment_user_invoice_count(uuid) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION public.increment_user_invoice_count(uuid) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.increment_user_invoice_count(uuid) FROM public;
+
+REVOKE EXECUTE ON FUNCTION public.reset_monthly_invoice_counts() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION public.reset_monthly_invoice_counts() FROM anon;
+REVOKE EXECUTE ON FUNCTION public.reset_monthly_invoice_counts() FROM public;
+
+-- Ensure service_role can still execute these functions
+GRANT EXECUTE ON FUNCTION public.handle_successful_payment(uuid, uuid, text, text, numeric, boolean, date) TO service_role;
+GRANT EXECUTE ON FUNCTION public.handle_subscription_downgrade(uuid, uuid, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.increment_user_invoice_count(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.reset_monthly_invoice_counts() TO service_role;
+
+-- ============================================================================
+-- FIX #2: Restrict profiles UPDATE policy to only allow 'language' column
+-- ============================================================================
+-- Users should NOT be able to update subscription-related columns directly
+
+-- Drop the existing overly permissive policy
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
+
+-- Create a new restrictive policy that only allows updating 'language'
+-- All other columns (subscription_plan_id, stripe_*, counters, etc.) are protected
+CREATE POLICY "Users can update own profile language only" ON profiles
+FOR UPDATE TO authenticated
+USING (id = auth.uid())
+WITH CHECK (
+    id = auth.uid()
+    -- Ensure subscription-related columns are not being changed
+    AND subscription_plan_id IS NOT DISTINCT FROM (SELECT subscription_plan_id FROM profiles WHERE id = auth.uid())
+    AND stripe_customer_id IS NOT DISTINCT FROM (SELECT stripe_customer_id FROM profiles WHERE id = auth.uid())
+    AND stripe_subscription_id IS NOT DISTINCT FROM (SELECT stripe_subscription_id FROM profiles WHERE id = auth.uid())
+    AND scheduled_plan_id IS NOT DISTINCT FROM (SELECT scheduled_plan_id FROM profiles WHERE id = auth.uid())
+    AND subscription_status IS NOT DISTINCT FROM (SELECT subscription_status FROM profiles WHERE id = auth.uid())
+    AND current_month_invoice_count IS NOT DISTINCT FROM (SELECT current_month_invoice_count FROM profiles WHERE id = auth.uid())
+    AND current_month_period IS NOT DISTINCT FROM (SELECT current_month_period FROM profiles WHERE id = auth.uid())
+    AND monthly_invoice_usage IS NOT DISTINCT FROM (SELECT monthly_invoice_usage FROM profiles WHERE id = auth.uid())
+);
+
+-- ============================================================================
+-- FIX #3: Create table for webhook idempotency tracking
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.processed_stripe_events (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    stripe_event_id text NOT NULL UNIQUE,
+    event_type text NOT NULL,
+    processed_at timestamptz DEFAULT now() NOT NULL,
+    -- Store minimal metadata for debugging
+    customer_id text,
+    subscription_id text
+);
+
+-- Index for fast lookups by stripe_event_id
+CREATE INDEX IF NOT EXISTS idx_processed_stripe_events_event_id
+ON public.processed_stripe_events(stripe_event_id);
+
+-- Index for cleanup of old events (events older than 30 days can be deleted)
+CREATE INDEX IF NOT EXISTS idx_processed_stripe_events_processed_at
+ON public.processed_stripe_events(processed_at);
+
+-- RLS: Only service_role can access this table
+ALTER TABLE public.processed_stripe_events ENABLE ROW LEVEL SECURITY;
+
+-- No policies for authenticated users - only service_role can insert/select
+-- This is intentional: webhooks are processed server-side only
+
+-- Grant permissions only to service_role
+GRANT SELECT, INSERT ON public.processed_stripe_events TO service_role;
+
+-- Add comment for documentation
+COMMENT ON TABLE public.processed_stripe_events IS
+'Tracks processed Stripe webhook events to ensure idempotency. Events are checked before processing to prevent duplicate handling.';
+
+-- ============================================================================
+-- CLEANUP: Fix functions with mutable search_path (from security advisor)
+-- ============================================================================
+
+ALTER FUNCTION public.factusol_increment_sync_stats(uuid, bigint, bigint)
+SET search_path TO 'public', 'pg_temp';
+
+ALTER FUNCTION public.increment_dynamics_sync_stats(uuid, integer, integer)
+SET search_path TO 'public', 'pg_temp';
+
+ALTER FUNCTION public.update_factusol_updated_at()
+SET search_path TO 'public', 'pg_temp';
+
+ALTER FUNCTION public.update_dynamics_updated_at()
+SET search_path TO 'public', 'pg_temp';
+
+
+-- ===== 7/7 Security hardening (20260617000000_security_hardening.sql) =====
+-- ============================================================================
+-- Migration: Security hardening (cross-tenant exposure fixes)
+-- Date: 2026-06-17
+-- Fixes:
+--   A1 (HIGH): storage.objects policies let ANY authenticated user read/write
+--              the whole "invoices" bucket. The app only touches storage with
+--              the service-role key (which bypasses RLS) and the frontend never
+--              accesses storage directly, so we drop the over-broad policies.
+--   A2 (HIGH): the anon role could SELECT every column of enabled rows in
+--              processor_email_config (leaking webhook_secret, owner_id, stats)
+--              with the public anon key. Restrict anon to the columns the
+--              Cloudflare worker actually needs.
+--   M2 (MED):  the "service_role_only" INSERT policy on payments actually let
+--              users insert their own (fake) payment rows. Forbid it entirely;
+--              real payment rows are written by the backend via service_role.
+-- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- A1: remove the over-broad Storage policies for the "invoices" bucket.
+-- service_role bypasses RLS, so backend uploads/downloads keep working.
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "invoices_read_auth"   ON storage.objects;
+DROP POLICY IF EXISTS "invoices_insert_auth" ON storage.objects;
+DROP POLICY IF EXISTS "invoices_update_auth" ON storage.objects;
+DROP POLICY IF EXISTS "invoices_delete_auth" ON storage.objects;
+
+-- ----------------------------------------------------------------------------
+-- A2: restrict anon access to processor_email_config to the minimum columns.
+-- The row policy "Allow anonymous lookup of enabled email configs"
+-- (USING enabled = true) stays; PostgREST additionally enforces column
+-- privileges, so the worker's lookup keeps working while secrets stay hidden.
+-- ----------------------------------------------------------------------------
+REVOKE SELECT ON public.processor_email_config FROM anon;
+GRANT  SELECT (processor_id, email_address, enabled)
+       ON public.processor_email_config TO anon;
+
+-- ----------------------------------------------------------------------------
+-- M2: users must never insert payment rows directly.
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "payments_insert_service_role_only" ON public.payments;
+CREATE POLICY "payments_insert_service_role_only"
+  ON public.payments
+  AS permissive
+  FOR INSERT
+  TO public
+  WITH CHECK (false);
+
+
+-- =====================================================================
+-- ===== 8/8  SEED DATA + STORAGE  (added for fresh deployments) =======
+-- =====================================================================
+-- The profiles table defaults subscription_plan_id to the "Free" plan
+-- UUID below, and a FK enforces it. This row MUST exist before the first
+-- user signs up (handle_new_user inserts a profile on auth.users INSERT),
+-- otherwise sign-up fails. Adjust limits/prices and fill stripe_price_id.
+
+insert into public.subscription_plans
+    (id, name, price, invoices_per_month, plan_order, stripe_price_id)
+values
+    ('b882d235-6169-43bd-82af-5a7736fa36a8', 'Free',     0.00,    25, 0, null),
+    ('11111111-1111-1111-1111-111111111111', 'Pro',     19.00,   500, 1, null),
+    ('22222222-2222-2222-2222-222222222222', 'Business', 49.00,  2000, 2, null)
+on conflict (id) do nothing;
+
+-- Private bucket used for invoice PDFs and inbound e-mail attachments.
+insert into storage.buckets (id, name, public)
+values ('invoices', 'invoices', false)
+on conflict (id) do nothing;
+
+-- =====================================================================
+-- Done. Verify in Table Editor that all tables exist and RLS is enabled.
+-- =====================================================================

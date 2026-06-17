@@ -25,6 +25,7 @@ from flask import (
 )
 
 from app import limiter
+from app.auth_utils import current_supabase_user
 from app.services import factusol
 from app.services.factusol.api_client import FactusolAPIClient, FactusolAPIError
 from app.services.factusol.auth import FactusolAuthError, authenticate
@@ -60,13 +61,18 @@ def _is_safe_redirect_url(url: str) -> bool:
 
 
 @factusol_bp.before_request
-def check_csrf_for_mutations():
-    """Validate CSRF for POST/PUT/DELETE/PATCH requests.
+def enforce_auth_and_csrf():
+    """Require an authenticated user and validate CSRF for mutations.
+
+    Without forcing authentication, owner_id would be None and, since the
+    backend uses the service-role key (RLS bypassed), any tenant's Factusol
+    config could be read or modified by knowing only the processor_id.
 
     Checks for CSRF token in:
     1. X-CSRF-Token header (for AJAX requests)
     2. csrf_token form field (for HTML form submissions)
     """
+    current_supabase_user(force=True)
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
         # Try header first (AJAX requests)
         token = request.headers.get("X-CSRF-Token")

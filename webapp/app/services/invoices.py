@@ -303,7 +303,7 @@ def _resolve_contact_for_invoice(
 
     seller = extracted_data.get("seller") or {}
 
-    # === MATCHING DE BUYER CON PROCESSOR IDENTITIES ===
+    # === BUYER MATCHING WITH PROCESSOR IDENTITIES ===
     # 0. Check if processor has multiple identities
     if processor_ctx:
         try:

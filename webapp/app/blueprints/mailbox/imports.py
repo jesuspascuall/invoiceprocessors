@@ -264,7 +264,7 @@ def mailbox_import(mailbox_id: str):
         usage_limit_notified = False
 
         state = processing_tracker(owner_id=owner_id, processor_id=processor_id)
-        # Pre-registra cada archivo válido para reflejar todo el lote en invoice_processing_status.
+        # Pre-register each valid file to reflect the whole batch in invoice_processing_status.
         prepared_files: List[Dict[str, Any]] = []
 
         for f in files:

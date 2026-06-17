@@ -1,23 +1,131 @@
-node_modules/
+# ==========================================================================
+# InvoiceProcessors – .gitignore
+# This repository is PUBLIC and open source. The goal is that anyone can run
+# the software LOCALLY, but production / cloud deployment configuration is NOT
+# published. Keep secrets and environment-specific files out of git.
+# ==========================================================================
+
+# --------------------------------------------------------------------------
+# Secrets & environment configuration  (NEVER commit – keep .env.example only)
+# --------------------------------------------------------------------------
 .env
+.env.*
 *.env
-# supabase/
+!.env.example
+*.secret
+secrets/
+# Cryptographic material / credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+credentials.json
+service-account*.json
 
-# Logs
-logs/
-*.log
+# --------------------------------------------------------------------------
+# Production / cloud deployment (Railway) – LOCAL-ONLY open source build
+# These files are used to deploy the app to Railway in production and are
+# intentionally NOT published so users can only run/test the software locally.
+# --------------------------------------------------------------------------
+webapp/railway.toml
+webapp/Procfile
+webapp/start.sh
+webapp/runtime.txt
 
+# Cloudflare email worker deployment config (production infrastructure)
+cloudflare-worker/wrangler.toml
+.wrangler/
+
+# --------------------------------------------------------------------------
 # Python
-*.pyc
+# --------------------------------------------------------------------------
+*.py[cod]
+*$py.class
 __pycache__/
+*.so
 .venv/
 venv/
+env/
+ENV/
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.installed.cfg
+*.egg
+# Test / coverage / type-check caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+.hypothesis/
 
-# Uploads
+# --------------------------------------------------------------------------
+# Node / Cloudflare worker
+# --------------------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
 
-# Claude Code configuration
+# --------------------------------------------------------------------------
+# Logs & runtime data
+# --------------------------------------------------------------------------
+logs/
+*.log
+# Local databases / uploaded files / temp artifacts
+*.sqlite
+*.sqlite3
+*.db
+uploads/
+tmp/
+temp/
+*.tmp
+
+# --------------------------------------------------------------------------
+# Supabase local stack (keep tracked: migrations & SQL setup files)
+# --------------------------------------------------------------------------
+.supabase/
+supabase/.branches/
+supabase/.temp/
+
+# --------------------------------------------------------------------------
+# Editor / IDE
+# --------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+
+# --------------------------------------------------------------------------
+# OS files
+# --------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# --------------------------------------------------------------------------
+# AI assistant / agent tooling (local config, not for public repo)
+# --------------------------------------------------------------------------
 .claude/
 AGENTS.md
 CLAUDE.md
 .mcp.json
-

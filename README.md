@@ -8,13 +8,18 @@ results to spreadsheets or directly to ERP systems.
 ## Features
 
 - **AI invoice extraction** from PDFs using OpenAI and Google Gemini models.
-- **Email import**: invoices sent to a dedicated address are ingested via a Cloudflare
-  email worker that forwards to a signed webhook.
+- **Email import** *(restricted)*: invoices sent to a dedicated address are ingested via a
+  Cloudflare email worker that forwards to a signed webhook.
 - **Review & correction UI** with custom fields, contact matching and duplicate detection.
-- **Exports**: spreadsheet export plus direct integrations with
+- **Exports**: spreadsheet export plus direct ERP integrations *(restricted)* with
   **Microsoft Dynamics 365 Business Central** and **Factusol (Delsol)**.
 - **Billing** via Stripe (subscription plans and usage tracking).
 - **Async processing** with Celery + Redis.
+
+> **⚠️ Restricted features**: The **email routing / import** functionality and the **ERP
+> integrations** (Factusol and Microsoft Dynamics) are only available to the owner of this
+> repository and the **English Procesos** domain. They rely on infrastructure and domain
+> configuration tied exclusively to English Procesos and cannot be used by third parties.
 
 ## Tech stack
 
@@ -59,6 +64,17 @@ flask --app app run
 # In a second terminal, start the Celery worker:
 celery -A make_celery.celery_app worker --loglevel=info
 ```
+
+### Database (Supabase)
+
+You must **create your own Supabase project** and provision the schema before the app
+will work. Create an empty project at [supabase.com](https://supabase.com), then open
+**SQL Editor → New query**, paste the full contents of
+[`supabase/CONSOLIDATED_SETUP.sql`](supabase/CONSOLIDATED_SETUP.sql) and click **Run**.
+This builds all tables, indexes, functions, triggers, RLS policies, the `invoices`
+storage bucket and the seed data. Then copy your `Project URL`, `service_role` and
+`anon` keys into the `.env` file. See
+[`supabase/SETUP_INSTRUCTIONS.md`](supabase/SETUP_INSTRUCTIONS.md) for the full guide.
 
 See [`.env.example`](.env.example) for all required configuration variables
 (Supabase, OpenAI, Google, Stripe, Redis and the optional ERP integrations).

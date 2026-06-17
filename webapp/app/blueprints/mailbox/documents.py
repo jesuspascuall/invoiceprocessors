@@ -549,7 +549,7 @@ def mailbox_document_manual_create(mailbox_id: str):
 
     if not invoice_data.get("doc_name"):
         invoice_data["doc_name"] = invoice_number
-    # Las facturas creadas manualmente se consideran verificadas de inmediato
+    # Manually created invoices are considered verified immediately
     invoice_data["verified"] = True
 
     if contact_id_int is not None:
@@ -1213,7 +1213,7 @@ def mailbox_document_create_contact(mailbox_id: str, invoice_id: int):
 
 @bp.post("/<mailbox_id>/documentos/<int:invoice_id>/contacto/asignar")
 def mailbox_document_assign_contact(mailbox_id: str, invoice_id: int):
-    """Reutiliza un contacto verificado existente para la factura actual."""
+    """Reuses an existing verified contact for the current invoice."""
     try:
         payload = request.get_json(silent=True) or {}
         contact_id = payload.get("contact_id")
